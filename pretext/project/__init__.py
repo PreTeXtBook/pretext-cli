@@ -45,6 +45,17 @@ from .. import VERSION
 # Otherwise, we just set up the logger here to be used by the CLI.
 log = logging.getLogger("ptxlogger")
 
+# The name of the `xml:id` attribute, as lxml knows it.
+XML_ID = "{http://www.w3.org/XML/1998/namespace}id"
+
+
+class DivisionNumbering(str, Enum):
+    # A division built on its own is numbered afresh, as if it were the whole
+    # document.  The default for HTML.
+    RESTART = "restart"
+    # A division built on its own keeps the numbers it has in the whole document.
+    DOCUMENT = "document"
+
 
 class Format(str, Enum):
     HTML = "html"
@@ -149,6 +160,14 @@ class Target(pxml.BaseXmlModel, tag="target", search_mode=SearchMode.UNORDERED):
     # Whether the warn-only schema check has already run for this target, so a
     # build doesn't repeat it when it generates assets.
     _schema_checked: bool = False
+    # The `xml:id` of the one division this target builds, in place of its
+    # whole source.  Never set from a manifest: a target with `divisions`
+    # makes a copy of itself for each division it selects, and sets this on
+    # the copy (see `_piece_target`).
+    _division: t.Optional[str] = None
+    # Whether this target has already said that building divisions as PDF or
+    # LaTeX is a draft (see `_warn_if_division_draft`).
+    _division_draft_warned: bool = False
     # Cache of assembled with assembly-ids.
     _source_element_with_ids: t.Optional[ET._Element] = None
     # A path to the publication file for this target, relative to the project's `publication` path. This is mostly validated by `post_validate`.
@@ -224,6 +243,42 @@ class Target(pxml.BaseXmlModel, tag="target", search_mode=SearchMode.UNORDERED):
                 f'Target "{self.name}" has format "{self.format.value}", which does not support '
                 'method="fo".  Only format="pdf" can be built through XSL-FO.'
             )
+        if self.division_numbering is not None and self.divisions is None:
+            raise ValueError(
+                f'Target "{self.name}" has "division-numbering", which says how the divisions '
+                'named by "divisions" are numbered, but it has no "divisions".'
+            )
+        if self.divisions is not None:
+            if (
+                self.format not in (Format.PDF, Format.LATEX, Format.HTML)
+                or self.method == Method.FO
+                or self.platform == Platform.RUNESTONE
+            ):
+                raise ValueError(
+                    f'Target "{self.name}" has "divisions", to build divisions of its source as '
+                    'documents of their own, which is only supported for format="html" (but not '
+                    'on the Runestone platform), format="latex", and format="pdf" with method="latex".'
+                )
+            if self.is_standalone():
+                raise ValueError(
+                    f'Target "{self.name}" is standalone, so it cannot have "divisions".'
+                )
+            if (
+                self.division_numbering == DivisionNumbering.RESTART
+                and self.format != Format.HTML
+            ):
+                raise ValueError(
+                    f'Target "{self.name}" has division-numbering="restart", which is only '
+                    'supported for format="html".'
+                )
+            if (
+                self.output_filename is not None
+                and not self.output_filename.lower().endswith(".zip")
+            ):
+                raise ValueError(
+                    f'Target "{self.name}" has "divisions", so its "output-filename" names a zip '
+                    f'file of all the outputs, and must end in ".zip" (not "{self.output_filename}").'
+                )
         return self
 
     braille_mode: BrailleMode = pxml.attr(
@@ -245,6 +300,38 @@ class Target(pxml.BaseXmlModel, tag="target", search_mode=SearchMode.UNORDERED):
         else:
             # specified `deploy` attr, so deploy iff choice isn't "no"
             return deploy.lower() != "no"
+
+    # The divisions of the source (a `section`, a `worksheet`, ...) that this
+    # target builds, each as a document of its own, in place of the whole
+    # source.  A list of words separated by spaces.  A word that is a kind of
+    # division (see `utils.STANDALONE_DIVISIONS`) selects every division of
+    # that kind that has an `xml:id`; any other word is the `xml:id` of one
+    # division.  A `#` before a word makes it an `xml:id` whatever it is, for
+    # the rare `xml:id` that is also the name of a kind.
+    #
+    # The target always makes a set of outputs, even for one division: each
+    # is named for its division's `xml:id` (a directory of that name, for
+    # HTML that is not compressed).  An `output_filename`, which must end in
+    # `.zip`, names one zip file gathering them all.  How a division is
+    # numbered is up to `division_numbering`.
+    #
+    # The supported use is the `html` format (not on Runestone), above all
+    # with `compression="scorm"`.  The `pdf` (by the `latex` method) and
+    # `latex` formats are accepted too, but as an unfinished draft that is
+    # on hold: see `_warn_if_division_draft` and `docs/subset-build-roadmap.md`.
+    divisions: t.Optional[str] = pxml.attr(name="divisions", default=None)
+    # How each division built by `divisions` is numbered.  `restart`, the
+    # default for the `html` format, numbers it afresh, as if it were the
+    # whole document: the division itself has no number, divisions inside
+    # it count from 1, and its first table is "Table 1".  `document` keeps
+    # the numbers it has in the whole document: "Table 5.3.1", or "Table 7"
+    # where the document is numbered straight through.  Either way, a
+    # cross-reference that leaves the division shows the target's number in
+    # the whole document.  The `pdf` and `latex` formats can only keep the
+    # document's numbers, so that is their default.  See `_restart_numbering`.
+    division_numbering: t.Optional[DivisionNumbering] = pxml.attr(
+        name="division-numbering", default=None
+    )
 
     # Specify whether this target is intended for standalone building
     standalone: t.Optional[str] = pxml.attr(name="standalone", default=None)
@@ -365,9 +452,15 @@ class Target(pxml.BaseXmlModel, tag="target", search_mode=SearchMode.UNORDERED):
                     "The output-filename must not be present when the format is  Webwork."
                 )
             # For the HTML format, non-zipped or Runestone output produces multiple files.
-            if info.data.get("format") == Format.HTML and (
-                info.data.get("platform") == Platform.RUNESTONE
-                or info.data.get("compression") is None
+            # A target with `divisions` is the exception: its `output-filename` names
+            # a zip of all its outputs, whatever they are.
+            if (
+                info.data.get("format") == Format.HTML
+                and info.data.get("divisions") is None
+                and (
+                    info.data.get("platform") == Platform.RUNESTONE
+                    or info.data.get("compression") is None
+                )
             ):
                 raise ValueError(
                     "The output-filename must not be present when the format is HTML."
@@ -1040,6 +1133,18 @@ class Target(pxml.BaseXmlModel, tag="target", search_mode=SearchMode.UNORDERED):
         latex: bool = False,
         clean_tmp_dirs: bool = True,
     ) -> None:
+        # Divisions are built one at a time, by targets made for the purpose.
+        if self.divisions is not None:
+            self._build_divisions(
+                clean=clean,
+                generate=generate,
+                xmlid=xmlid,
+                no_knowls=no_knowls,
+                latex=latex,
+                clean_tmp_dirs=clean_tmp_dirs,
+            )
+            return
+
         # Add cli.version to stringparams.  Use only the major and minor version numbers.
         self.stringparams["cli.version"] = VERSION[: VERSION.rfind(".")]
 
@@ -1087,6 +1192,15 @@ class Target(pxml.BaseXmlModel, tag="target", search_mode=SearchMode.UNORDERED):
                 custom_xsl = tmp_xsl_path / txp.name
             else:
                 custom_xsl = None
+            # A single division is cut out of the assembled source by a
+            # stylesheet of ours, which wraps any custom one.
+            if self._division is not None:
+                custom_xsl = utils.copy_division_xsl(
+                    tmp_xsl_path,
+                    "html" if self.format == Format.HTML else "latex",
+                    custom_xsl,
+                    restart_numbering=self._restart_numbering(),
+                )
 
             # warn if "publisher" is one of the string-param keys:
             if "publisher" in self.stringparams:
@@ -1098,14 +1212,17 @@ class Target(pxml.BaseXmlModel, tag="target", search_mode=SearchMode.UNORDERED):
 
             log.info(f"Preparing to build into {self.output_dir_abspath()}.")
             # The core expects `out_file` to be the full path, not just a file name, if it's not None.
+            output_filename = self._output_filename()
             out_file = (
-                (self.output_dir_abspath() / self.output_filename).as_posix()
-                if self.output_filename is not None
+                (self.output_dir_abspath() / output_filename).as_posix()
+                if output_filename is not None
                 else None
             )
             # The copy allows us to modify string params without affecting the original,
             # and avoids issues with core modifying string params
             stringparams_copy = self.stringparams.copy()
+            if self._division is not None:
+                stringparams_copy["cli.division"] = self._division
             if self.format == Format.HTML:
                 if self.platform == Platform.RUNESTONE:
                     # The validator guarantees this.
@@ -1121,17 +1238,24 @@ class Target(pxml.BaseXmlModel, tag="target", search_mode=SearchMode.UNORDERED):
                             "The platform host in the publication file is not set to runestone. Since the requested target has @platform='runestone', we will override the publication file's platform host."
                         )
                 utils.ensure_css_node_modules()
-                core.html(
-                    xml=self.source_abspath(),
-                    pub_file=self.publication_abspath().as_posix(),
-                    stringparams=stringparams_copy,
-                    xmlid_root=xmlid,
-                    file_format=self.compression or "html",
-                    extra_xsl=custom_xsl,
-                    out_file=out_file,
-                    dest_dir=self.output_dir_abspath().as_posix(),
-                    ext_rs_methods=utils.rs_methods,
-                )
+                if self._division is not None and self.compression is not None:
+                    # out_file is never None here: see `_output_filename`
+                    assert out_file is not None and custom_xsl is not None
+                    self._build_division_package(
+                        stringparams_copy, custom_xsl, Path(out_file)
+                    )
+                else:
+                    core.html(
+                        xml=self.source_abspath(),
+                        pub_file=self.publication_abspath().as_posix(),
+                        stringparams=stringparams_copy,
+                        xmlid_root=xmlid,
+                        file_format=self.compression or "html",
+                        extra_xsl=custom_xsl,
+                        out_file=out_file,
+                        dest_dir=self.output_dir_abspath().as_posix(),
+                        ext_rs_methods=utils.rs_methods,
+                    )
             elif self.format == Format.PDF:
                 if self.method == Method.FO:
                     # The LaTeX-free route: XSL-FO rendered by Apache FOP.
@@ -1291,14 +1415,292 @@ class Target(pxml.BaseXmlModel, tag="target", search_mode=SearchMode.UNORDERED):
             )
             log.debug(e, exc_info=True)
 
+    def _output_filename(self) -> t.Optional[str]:
+        """
+        The name for this target's single output file: a name made from the division's `xml:id` when the target builds one division (see `_division_output_name`), else `output_filename` when the manifest gives one, else `None`, which leaves the naming to core.
+        """
+        if self._division is not None:
+            if self.format == Format.HTML and self.compression is None:
+                # uncompressed HTML is a directory of files, not one file
+                return None
+            return self._division_output_name(self._division)
+        return self.output_filename
+
+    def _restart_numbering(self) -> bool:
+        """
+        Whether a division this target builds is numbered afresh, as if it were the whole document, in place of keeping the numbers it has there.  That is what `division_numbering` says, and when it says nothing, it is so for HTML only.
+        """
+        if self.division_numbering is None:
+            return self.format == Format.HTML
+        return self.division_numbering == DivisionNumbering.RESTART
+
+    def _division_output_name(self, xmlid: str) -> str:
+        """
+        The name of what a target with `divisions` makes for the division `xmlid`: a file named for it, or a directory with its name when the output is HTML that is not compressed.
+        """
+        if self.format == Format.HTML:
+            return xmlid if self.compression is None else xmlid + ".zip"
+        return xmlid + (".tex" if self.format == Format.LATEX else ".pdf")
+
+    def _build_division_package(
+        self, stringparams: t.Dict[str, str], division_xsl: Path, zip_path: Path
+    ) -> None:
+        """
+        Build the HTML for this target's single division and zip it as `zip_path`.
+
+        Core can zip an HTML build itself, but here the CLI does it, to give a SCORM package an identifier of its own and to leave out files that only add size (see `utils.package_division_html`).  Core's only other step for a SCORM package is a string parameter, set here instead.
+        """
+        assert self._division is not None
+        scorm = self.compression == Compression.SCORM
+        if scorm:
+            stringparams["html.scorm"] = "yes"
+        with tempfile.TemporaryDirectory(prefix="ptxcli_division_") as build_dir:
+            core.html(
+                xml=self.source_abspath(),
+                pub_file=self.publication_abspath().as_posix(),
+                stringparams=stringparams,
+                xmlid_root=None,
+                file_format="html",
+                extra_xsl=division_xsl,
+                out_file=None,
+                dest_dir=build_dir,
+                ext_rs_methods=utils.rs_methods,
+            )
+            utils.package_division_html(
+                Path(build_dir),
+                zip_path,
+                identifier=(
+                    utils.scorm_identifier(self._document_name(), self._division)
+                    if scorm
+                    else None
+                ),
+            )
+        log.info(f"Package for division {self._division} deposited as {zip_path}")
+
+    def _document_name(self) -> str:
+        """
+        A name for this target's source document that stays the same from build to build: its `docinfo/document-id`, else the `xml:id` of its root division, else a slugged version of the document title, else the source file's name.
+        """
+        root = self.source_element()
+        document_id = root.findtext("docinfo/document-id")
+        if document_id is not None and document_id.strip() != "":
+            return document_id.strip()
+        for child in root:
+            if child.tag != "docinfo":
+                root_id = child.get(XML_ID)
+                if root_id is not None:
+                    return root_id
+                # slugged document title: the title belongs to the root
+                # division (the `book`), not to the `pretext` element, and may
+                # hold markup, so all of its text is gathered
+                title = child.find("title")
+                if title is not None:
+                    slug = utils.slugify(utils.plain_text(title))
+                    if slug != "":
+                        return slug
+        return self.source_abspath().stem
+
+    def _find_division(self, xmlid: str) -> ET._Element:
+        """
+        The one element of the assembled source with `xmlid` as its `xml:id`.  Raises a `ValueError` if there is not exactly one, or if it cannot be built as a document of its own.
+        """
+        found = t.cast(
+            t.List[ET._Element],
+            self.source_element().xpath("//*[@xml:id = $xmlid]", xmlid=xmlid),
+        )
+        if len(found) == 0:
+            kinds = ", ".join(sorted(utils.STANDALONE_DIVISIONS))
+            raise ValueError(
+                f'Target "{self.name}" is to build the division "{xmlid}", but no element of the source has that xml:id.  (To select every division of one kind, name the kind: {kinds}.)'
+            )
+        if len(found) > 1:
+            raise ValueError(
+                f'Target "{self.name}" is to build the division "{xmlid}", but {len(found)} elements of the source have that xml:id.'
+            )
+        if not utils.division_can_stand_alone(found[0]):
+            raise ValueError(
+                f'Target "{self.name}" is to build "{xmlid}", but that is a "{found[0].tag}", which cannot be built as a document of its own.'
+            )
+        return found[0]
+
+    def _warn_if_division_draft(self) -> None:
+        """
+        Warn, once, when this target builds divisions as PDF or LaTeX.  That route is an unfinished draft, on hold while the HTML and SCORM route is made solid: numbers can be wrong (a division of an appendix or a part, footnotes), and only the last division's LaTeX source is kept.
+        """
+        if self.format == Format.HTML or self._division_draft_warned:
+            return
+        self._division_draft_warned = True
+        log.warning(
+            f'Target "{self.name}" builds divisions of its source as {self.format.value.upper()}, '
+            "which is an unfinished, experimental draft: expect wrong numbers in places, and "
+            "changes without notice.  Building divisions as HTML or SCORM is the supported use."
+        )
+
+    def selected_divisions(self) -> t.List[str]:
+        """
+        The `xml:id` of each division that `divisions` selects, in document order and without repeats.
+
+        Raises a `ValueError` if any word of `divisions` selects nothing.  A division of a named kind that has no `xml:id` cannot be selected, since there would be nothing to build it by or to name its output; each one is reported in a warning and left out.
+        """
+        assert self.divisions is not None
+        if "," in self.divisions:
+            raise ValueError(
+                f'Target "{self.name}" has "divisions" with a comma in it.  Separate the words with spaces only.'
+            )
+        ids: t.Set[str] = set()
+        kinds: t.Set[str] = set()
+        for word in self.divisions.split():
+            if word.startswith("#"):
+                ids.add(word[1:])
+            elif word in utils.STANDALONE_DIVISIONS:
+                kinds.add(word)
+            else:
+                ids.add(word)
+        # each single division must exist and be suitable
+        for xmlid in sorted(ids):
+            self._find_division(xmlid)
+        selected: t.List[str] = []
+        kinds_found: t.Set[str] = set()
+        for element in self.source_element().iter():
+            # comments and processing instructions have no string tag
+            if not isinstance(element.tag, str):
+                continue
+            element_id = element.get(XML_ID)
+            if element_id in ids:
+                selected.append(element_id)
+            elif element.tag in kinds:
+                if element_id is None:
+                    log.warning(
+                        f'Target "{self.name}" skips a "{element.tag}" titled "{element.findtext("title")}", since it has no xml:id to build it by.'
+                    )
+                else:
+                    kinds_found.add(element.tag)
+                    selected.append(element_id)
+        if kinds - kinds_found:
+            missing = ", ".join(f'"{kind}"' for kind in sorted(kinds - kinds_found))
+            raise ValueError(
+                f'Target "{self.name}" has "divisions" naming the kind {missing}, but the source has no such division with an xml:id.'
+            )
+        if len(selected) == 0:
+            raise ValueError(f'Target "{self.name}" has "divisions" that names none.')
+        # drop repeats, keeping first appearances
+        return list(dict.fromkeys(selected))
+
+    def _piece_target(self, xmlid: str) -> "Target":
+        """
+        A copy of this target that builds the single division `xmlid`.  It shares this target's project, and its parsed source, so nothing is assembled or validated again.  HTML that is not compressed is a directory of files, so each division then gets a directory of its own.
+        """
+        update: t.Dict[str, t.Any] = {"divisions": None, "output_filename": None}
+        if self.format == Format.HTML and self.compression is None:
+            assert self.output_dir is not None
+            update["output_dir"] = self.output_dir / self._division_output_name(xmlid)
+        piece = self.model_copy(update=update)
+        piece._division = xmlid
+        return piece
+
+    def _division_title(self, xmlid: str) -> str:
+        """
+        The title of the division `xmlid` as plain text, or its `xml:id` if it has none.
+        """
+        title = self._find_division(xmlid).find("title")
+        text = "" if title is None else utils.plain_text(title)
+        return text if text != "" else xmlid
+
+    def _build_divisions(
+        self,
+        clean: bool,
+        generate: bool,
+        xmlid: t.Optional[str],
+        no_knowls: bool,
+        latex: bool,
+        clean_tmp_dirs: bool,
+    ) -> None:
+        """
+        Build each division that this target's `divisions` selects, as a document of its own, and gather the results into one zip file if the target has an `output_filename`.
+
+        The work common to every division is done once, here: the source is parsed and checked, the output is cleaned, and assets are generated, for the whole document since that is one pass in place of one per division.
+        """
+        try:
+            self.source_element()
+        except Exception as e:
+            log.error(f"Error assembling source file: {e}")
+            raise RuntimeError("XML syntax for source file is invalid")
+        self.check_schema()
+        if xmlid is not None:
+            log.warning(
+                f'Target "{self.name}" always builds every division that its "divisions" selects, so the request to build only "{xmlid}" is ignored.'
+            )
+        self._warn_if_division_draft()
+        divisions = self.selected_divisions()
+        if self.output_filename is not None and any(
+            self.output_filename == self._division_output_name(xmlid)
+            for xmlid in divisions
+        ):
+            raise ValueError(
+                f'Target "{self.name}" would write both a division and the zip of all its divisions to "{self.output_filename}".  Change "output-filename".'
+            )
+        if clean:
+            self.clean_output()
+        self.ensure_asset_directories()
+        self.ensure_webwork_reps(clean_tmp_dirs=clean_tmp_dirs)
+        if generate:
+            self.generate_assets(clean_tmp_dirs=clean_tmp_dirs)
+        self.ensure_output_directory()
+        # A zip left by an earlier build would pass for this build's, were a
+        # division to fail below before the new zip is made.
+        if self.output_filename is not None:
+            (self.output_dir_abspath() / self.output_filename).unlink(missing_ok=True)
+
+        built: t.List[Path] = []
+        for count, xmlid in enumerate(divisions, start=1):
+            log.info(
+                f'Building division "{xmlid}" ({count} of {len(divisions)}) for target {self.name}'
+            )
+            self._piece_target(xmlid).build(
+                generate=False,
+                no_knowls=no_knowls,
+                latex=latex,
+                clean_tmp_dirs=clean_tmp_dirs,
+            )
+            built.append(self.output_dir_abspath() / self._division_output_name(xmlid))
+        if self.format == Format.HTML and self.compression is None:
+            # Each division is a directory, so the target's own directory gets
+            # a page that leads to them: `pretext view` opens it.
+            utils.write_divisions_index(
+                self.output_dir_abspath() / "index.html",
+                heading=self._index_heading(),
+                entries=[
+                    (self._division_title(xmlid), f"{xmlid}/index.html")
+                    for xmlid in divisions
+                ],
+            )
+        if self.output_filename is not None:
+            bundle = self.output_dir_abspath() / self.output_filename
+            utils.bundle_divisions(built, bundle)
+            log.info(f"All {len(built)} divisions gathered into {bundle}")
+
+    def _index_heading(self) -> str:
+        """
+        A heading for the page that lists this target's divisions: the title of the whole document, or failing that the target's name.
+        """
+        for child in self.source_element():
+            if child.tag != "docinfo":
+                title = child.find("title")
+                if title is not None:
+                    text = utils.plain_text(title)
+                    if text != "":
+                        return text
+        return self.name
+
     def _rename_build_directory_output(self, suffix: str) -> None:
         """
         Core's `pdf` honors `out_file` only when it copies the PDF alone.  When it copies its whole build directory instead (`outputs` of `all` or `prebuild`), the main file keeps the source's name, so rename that file (the `.tex` for a latex target, otherwise the `.pdf`) to `output_filename`.
         """
-        if self.output_filename is None:
+        output_filename = self._output_filename()
+        if output_filename is None:
             return
         built = self.output_dir_abspath() / (self.source_abspath().stem + suffix)
-        renamed = self.output_dir_abspath() / self.output_filename
+        renamed = self.output_dir_abspath() / output_filename
         if built == renamed:
             return
         log.debug(f"Renaming {built} to {renamed}")

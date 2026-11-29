@@ -10,17 +10,21 @@ example projects in ``tests/examples/projects``:
 - ``project_refactor/elaborate``  -- v2 manifest exercising every attribute
 - ``project_refactor/legacy``     -- v1 (legacy) manifest
 - ``project_refactor/assets``     -- targets for asset-table comparison
+- ``division``                    -- a book and an article whose divisions are
+  built one at a time
 - others (``xref``, ``xi_pub``, ...) for specific behaviors
 
 The CLI equivalents of these behaviors are tested in ``test_cli.py``.
 """
 
 import importlib.util
+import re
 import time
 from pathlib import Path
-from typing import Any
+from typing import Any, List
 import requests
 import shutil
+import zipfile
 
 import pydantic
 import pytest
@@ -1175,3 +1179,608 @@ def test_publisher_style_outranks_journal(tmp_path: Path) -> None:
             target.generated_dir_abspath() / "references" / "csl-bibliography.xml"
         )
         assert 'csl-style-file="harvard-cite-them-right"' in generated.read_text()
+
+
+# Targets that build divisions of their source: one division at a time
+# =====================================================================
+#
+# The `division` example is a book (`main.ptx`) and the same document as an
+# article (`article.ptx`).  Divisions, blocks, tables and numbered equations
+# each appear both inside a division that gets built and ahead of it, so a
+# number that restarts from one shows up as a wrong number.
+
+
+@pytest.fixture
+def division_project(tmp_path: Path) -> Path:
+    """Copy the `division` example project into tmp_path and return its root."""
+    prj_path = tmp_path / "division"
+    shutil.copytree(EXAMPLES_DIR / "projects" / "division", prj_path)
+    return prj_path
+
+
+def test_division_format_restrictions() -> None:
+    """A target can build divisions as HTML (off the Runestone
+    platform), as LaTeX, or as a PDF made through LaTeX; any other
+    combination is rejected when the target is made."""
+    project = pr.Project(ptx_version="2")
+    assert project.new_target("a", "latex", divisions="x").divisions == "x"
+    assert project.new_target("b", "pdf", divisions="x").divisions == "x"
+    assert project.new_target("c", "html", divisions="x").divisions == "x"
+    with pytest.raises(pydantic.ValidationError):
+        project.new_target("d", "pdf", method="fo", divisions="x")
+    with pytest.raises(pydantic.ValidationError):
+        project.new_target("e", "html", platform="runestone", divisions="x")
+    with pytest.raises(pydantic.ValidationError):
+        project.new_target("f", "epub", divisions="x")
+
+
+def test_division_must_be_able_to_stand_alone(division_project: Path) -> None:
+    """Building stops with an explanation when `division` names nothing in
+    the source, or names something that is not a division."""
+    with utils.working_directory(division_project):
+        project = pr.Project.parse()
+        missing = project.new_target("missing", "latex", divisions="no-such-id")
+        with pytest.raises(ValueError, match="no element of the source"):
+            missing.build(generate=False)
+        block = project.new_target("block", "latex", divisions="thm-key")
+        with pytest.raises(ValueError, match='is a "theorem"'):
+            block.build(generate=False)
+
+
+def test_division_latex_build(division_project: Path) -> None:
+    """A target with `divisions` writes a file named for the division, holding the
+    division and nothing from the rest of the document, with LaTeX's
+    counters set so the division keeps its number from the whole book."""
+    with utils.working_directory(division_project):
+        project = pr.Project.parse()
+        target = project.get_target("week2")
+        target.build(generate=False)
+        out_dir = target.output_dir_abspath()
+        assert not (out_dir / "main.tex").exists()
+        tex = (out_dir / "ws-week2.tex").read_text(encoding="utf-8")
+    assert "Week 2 Exercises" in tex
+    # other divisions, earlier and later, are gone
+    assert "Week 1 Exercises" not in tex
+    assert "Key Fact" not in tex
+    assert "Exam 1" not in tex
+    # an ancestor is not printed: no heading for the enclosing chapter
+    assert "{Weekly Assignments}" not in tex
+    # Worksheet 2.3: chapter 2, and the section counter one short of 3
+    assert "\\setcounter{chapter}{2}" in tex
+    assert "\\setcounter{section}{2}" in tex
+
+
+def test_division_alone_is_still_a_set(division_project: Path) -> None:
+    """A target that selects one division behaves as one that selects many:
+    the output is named for the division, and an `output-filename` names a
+    zip of all the outputs, so it cannot name the one output itself."""
+    with utils.working_directory(division_project):
+        project = pr.Project.parse()
+        with pytest.raises(pydantic.ValidationError, match="must end in"):
+            project.new_target(
+                "named", "latex", divisions="exam1", output_filename="first-exam.tex"
+            )
+        target = project.new_target(
+            "one", "latex", divisions="exam1", output_filename="exams.zip"
+        )
+        target.build(generate=False)
+        out_dir = target.output_dir_abspath()
+        assert (out_dir / "exam1.tex").exists()
+        with zipfile.ZipFile(out_dir / "exams.zip") as bundle:
+            assert bundle.namelist() == ["exam1.tex"]
+
+
+def test_division_outward_xref(division_project: Path) -> None:
+    """A cross-reference to something outside the division keeps its text
+    and number, written out literally, and makes no link or lookup that
+    the division's own document could not satisfy."""
+    with utils.working_directory(division_project):
+        project = pr.Project.parse()
+        target = project.get_target("exam1")
+        target.build(generate=False)
+        tex = (target.output_dir_abspath() / "exam1.tex").read_text(encoding="utf-8")
+    # the theorem is 1.1.1 in the whole book, and is not in this document
+    assert re.search(r"Theorem~\{\\xreffont 1\.1\.1\}", tex)
+    assert "thm-key" not in tex
+
+
+def test_division_article_title(division_project: Path) -> None:
+    """An article would print a title block and then the division's own
+    heading, with the same words; the title block is switched off."""
+    with utils.working_directory(division_project):
+        project = pr.Project.parse()
+        target = project.get_target("exam2-article")
+        target.build(generate=False)
+        tex = (target.output_dir_abspath() / "exam2.tex").read_text(encoding="utf-8")
+    assert "\\renewcommand{\\maketitle}{}" in tex
+
+
+def test_division_counters_continue(division_project: Path) -> None:
+    """Counters that run across sibling divisions pick up where the earlier
+    siblings left them.  In the article, blocks and equations are numbered
+    through the enclosing section, which the divisions share."""
+    with utils.working_directory(division_project):
+        project = pr.Project.parse()
+        exam = project.get_target("exam2-article")
+        exam.build(generate=False)
+        exam_tex = (exam.output_dir_abspath() / "exam2.tex").read_text(encoding="utf-8")
+        week = project.new_target(
+            "week2-article", "latex", source="article.ptx", divisions="ws-week2"
+        )
+        week.build(generate=False)
+        week_tex = (week.output_dir_abspath() / "ws-week2.tex").read_text(
+            encoding="utf-8"
+        )
+    # the first exam has an example and a theorem, so this theorem is third
+    assert "\\setcounter{tcb@cnt@block}{2}" in exam_tex
+    # week 1 has one table and one numbered equation
+    assert "\\setcounter{tcb@cnt@block}{1}" in week_tex
+    assert "\\setcounter{equation}{1}" in week_tex
+
+
+def test_division_with_custom_xsl(division_project: Path) -> None:
+    """A target's own stylesheet still applies when the target builds a
+    single division."""
+    with utils.working_directory(division_project):
+        project = pr.Project.parse()
+        target = project.new_target(
+            "custom", "latex", divisions="exam1", xsl="custom-latex.xsl"
+        )
+        target.build(generate=False)
+        tex = (target.output_dir_abspath() / "exam1.tex").read_text(encoding="utf-8")
+    assert "CUSTOM-XSL-MARKER" in tex
+    assert "Exam 2" not in tex
+
+
+def test_division_html_build(division_project: Path) -> None:
+    """An HTML target with `divisions` makes one page per division, whatever
+    chunking the document would get, with nothing to navigate to and no
+    search.  Asked to keep the document's numbers, the division has the
+    number it has in the whole book."""
+    with utils.working_directory(division_project):
+        project = pr.Project.parse()
+        target = project.new_target(
+            "web", "html", divisions="ws-week2", division_numbering="document"
+        )
+        target.build(generate=False)
+        out_dir = target.output_dir_abspath() / "ws-week2"
+        pages = sorted(p.name for p in out_dir.glob("*.html"))
+        page = (out_dir / "course.html").read_text(encoding="utf-8")
+        assert not (out_dir / "lunr-pretext-search-index.js").exists()
+    # the page is the document root's, and "index.html" leads to it
+    assert pages == ["course.html", "index.html"]
+    assert "<title>Week 2 Exercises</title>" in page
+    assert re.search(r'<span class="codenumber">2\.3</span>', page)
+    assert "Week 1 Exercises" not in page
+    assert "Weekly Assignments" not in page
+    for absent in ("previous-button", "next-button", "up-button", "ptx-search"):
+        assert absent not in page
+
+
+def test_division_html_outward_xref(division_project: Path) -> None:
+    """In HTML, a cross-reference leaving the division is its usual text
+    with no link, while one that stays inside is still a link."""
+    with utils.working_directory(division_project):
+        project = pr.Project.parse()
+        exam1 = project.new_target("exam1-web", "html", divisions="exam1")
+        exam1.build(generate=False)
+        outward = (exam1.output_dir_abspath() / "exam1" / "course.html").read_text(
+            encoding="utf-8"
+        )
+        exam2 = project.new_target("exam2-web", "html", divisions="exam2")
+        exam2.build(generate=False)
+        inward = (exam2.output_dir_abspath() / "exam2" / "course.html").read_text(
+            encoding="utf-8"
+        )
+    assert "State Theorem\u00a01.1.1." in outward
+    assert "thm-key" not in outward
+    # numbered afresh by default: Theorem 3.2.1 of the book is the first here
+    assert re.search(r'<a [^>]*href="#thm-late"[^>]*>Theorem.1</a>', inward)
+
+
+def test_division_html_xref_with_several_targets(division_project: Path) -> None:
+    """A cross-reference to a list or a range of targets, some or all of
+    them outside the division, is its usual text, and not the placeholder
+    core writes for a target it cannot find."""
+    with utils.working_directory(division_project):
+        project = pr.Project.parse()
+        target = project.new_target("exam2-web", "html", divisions="exam2")
+        target.build(generate=False)
+        page = (target.output_dir_abspath() / "exam2" / "course.html").read_text(
+            encoding="utf-8"
+        )
+    assert "missing or not unique" not in page
+    assert re.search(r"A list: Theorem.1\.1\.1, Theorem.3\.1\.2\.", page)
+    assert re.search(r"A range: Theorem.1\.1\.1\S3\.1\.2\.", page)
+    # one target outside the division and one inside it
+    assert re.search(r"A mixed list: Theorem.1\.1\.1, Theorem.1\.", page)
+
+
+def test_division_html_heading_levels(division_project: Path) -> None:
+    """The division's heading comes right under the page's: an "h2" below
+    the "h1" of the banner, however deep the division is in the document."""
+    with utils.working_directory(division_project):
+        project = pr.Project.parse()
+        for division in ("ch-exams", "exam2", "ws-week2"):
+            target = project.new_target(f"{division}-web", "html", divisions=division)
+            target.build(generate=False)
+            page = (target.output_dir_abspath() / division / "course.html").read_text(
+                encoding="utf-8"
+            )
+            assert re.findall(r"<(h[1-6]) [^>]*ptx-banner-heading", page) == ["h1"]
+            # the first heading to name a kind of thing is the built division's
+            first = re.search(
+                r'<(h[1-6]) class="heading[^"]*">\s*<span class="type">', page
+            )
+            assert first is not None and first.group(1) == "h2", division
+
+
+def test_division_without_title(division_project: Path) -> None:
+    """A division with no title of its own gives its page, and its package
+    in an LMS, the default title of its kind, never an empty one."""
+    with utils.working_directory(division_project):
+        project = pr.Project.parse()
+        target = project.new_target(
+            "untitled", "html", compression="scorm", divisions="exam1-exercises"
+        )
+        target.build(generate=False)
+        with zipfile.ZipFile(target.output_dir_abspath() / "exam1-exercises.zip") as zf:
+            manifest = zf.read("imsmanifest.xml").decode()
+            page = zf.read("course.html").decode()
+    assert "<title>Exercises</title>" in manifest
+    assert "<title/>" not in manifest
+    assert "<title>Exercises</title>" in page
+
+
+def test_division_scorm_package(division_project: Path) -> None:
+    """A target with `divisions` and SCORM compression makes a zip named for the
+    division, whose manifest has the division's title and an identifier
+    of its own, and which leaves out source maps and compressed twins."""
+    with utils.working_directory(division_project):
+        project = pr.Project.parse()
+        target = project.new_target(
+            "scorm", "html", compression="scorm", divisions="ws-week2"
+        )
+        target.build(generate=False)
+        out_dir = target.output_dir_abspath()
+        assert sorted(p.name for p in out_dir.iterdir()) == ["ws-week2.zip"]
+        with zipfile.ZipFile(out_dir / "ws-week2.zip") as zf:
+            names = zf.namelist()
+            manifest = zf.read("imsmanifest.xml").decode()
+            page = zf.read("course.html").decode()
+    assert "index.html" in names
+    assert 'identifier="ptx-course-ws-week2"' in manifest
+    assert "<title>Week 2 Exercises</title>" in manifest
+    # the script that reports to the LMS is loaded, and shipped
+    assert "ptx_scorm_events.js" in page
+    assert any(name.endswith("ptx_scorm_events.js") for name in names)
+    assert not [name for name in names if name.endswith((".map", ".gz"))]
+
+
+def test_division_document_name(division_project: Path) -> None:
+    """The document's part of a SCORM identifier is its `document-id`, else
+    the `xml:id` of its root, else its title as a slug, else the name of
+    its source file."""
+    source = division_project / "source" / "main.ptx"
+    original = source.read_text(encoding="utf-8")
+
+    def name_of(text: str) -> str:
+        source.write_text(text)
+        with utils.working_directory(division_project):
+            target = pr.Project.parse().new_target("t", "html", divisions="exam1")
+            return target._document_name()
+
+    with_id = original.replace(
+        "<docinfo>", "<docinfo><document-id>my-course</document-id>"
+    )
+    no_root_id = original.replace('<book xml:id="course">', "<book>")
+    no_title = no_root_id.replace("<title>Course Materials</title>", "", 1)
+    assert name_of(with_id) == "my-course"
+    assert name_of(original) == "course"
+    assert name_of(no_root_id) == "course-materials"
+    assert name_of(no_title) == "main"
+
+
+@pytest.mark.skipif(
+    not HAS_XELATEX,
+    reason="Skipped since xelatex isn't found.",
+)
+@pytest.mark.parametrize(
+    "source,division",
+    [
+        ("main.ptx", "ws-week2"),
+        ("main.ptx", "exam2"),
+        ("article.ptx", "ws-week2"),
+        ("article.ptx", "exam2"),
+    ],
+)
+def test_division_pdf_numbers_match(
+    division_project: Path, source: str, division: str
+) -> None:
+    """In the PDF of a division, every number LaTeX produces is the number
+    the item has in the whole document.  Core's numbering check compares
+    the two for each division and block, and warns in the LaTeX log."""
+    with utils.working_directory(division_project):
+        project = pr.Project.parse()
+        target = project.new_target(
+            "piece",
+            "pdf",
+            source=source,
+            divisions=division,
+            latex_source="yes",
+            stringparams={"debug.numbering.check": "yes"},
+        )
+        target.build(generate=False)
+        out_dir = target.output_dir_abspath()
+        assert (out_dir / f"{division}.pdf").exists()
+        latex_log = (out_dir / (Path(source).stem + ".log")).read_text(errors="replace")
+    # the check ran...
+    assert "ptxnumbercheck" in (out_dir / (Path(source).stem + ".tex")).read_text(
+        encoding="utf-8"
+    )
+    # ...and found nothing
+    assert "umber mismatch" not in latex_log
+
+
+def test_division_numbering_setting() -> None:
+    """`division-numbering` says how the divisions of `divisions` are
+    numbered, so it needs `divisions`.  Left out, an HTML target numbers
+    each division afresh; PDF and LaTeX can only keep the document's
+    numbers."""
+    project = pr.Project(ptx_version="2")
+    assert project.new_target("a", "html", divisions="x")._restart_numbering()
+    kept = project.new_target("b", "html", divisions="x", division_numbering="document")
+    assert kept.division_numbering == pr.DivisionNumbering.DOCUMENT
+    assert not kept._restart_numbering()
+    assert not project.new_target("c", "pdf", divisions="x")._restart_numbering()
+    with pytest.raises(pydantic.ValidationError, match='has no "divisions"'):
+        project.new_target("d", "html", division_numbering="restart")
+    with pytest.raises(pydantic.ValidationError, match="only supported for"):
+        project.new_target("e", "pdf", divisions="x", division_numbering="restart")
+    with pytest.raises(pydantic.ValidationError):
+        project.new_target("f", "html", divisions="x", division_numbering="fresh")
+
+
+def test_division_numbered_afresh(division_project: Path) -> None:
+    """Unless told to keep the document's numbers, an HTML division is
+    numbered as if it were the whole document: it has no number itself,
+    what is inside it counts from 1, and no number begins with the
+    division's old number.  A target outside the division keeps its number
+    from the whole document."""
+
+    def text_of(page: Path) -> str:
+        html = page.read_text(encoding="utf-8")
+        body = html[html.index("<section class=") :]
+        return " ".join(re.sub(r"<[^>]+>", " ", body).split())
+
+    with utils.working_directory(division_project):
+        project = pr.Project.parse()
+        target = project.new_target(
+            "fresh", "html", divisions="ws-week2 exam2 ch-exams"
+        )
+        target.build(generate=False)
+        out_dir = target.output_dir_abspath()
+        worksheet = text_of(out_dir / "ws-week2" / "course.html")
+        section = text_of(out_dir / "exam2" / "course.html")
+        chapter = text_of(out_dir / "ch-exams" / "course.html")
+    # Worksheet 2.3, with equation (2.3.1) and the second table of its chapter
+    assert worksheet.startswith("Worksheet Week 2 Exercises")
+    assert "\\tag{1}" in worksheet
+    assert "Table 1 . Cubes" in worksheet
+    assert "2.3" not in worksheet
+    # Section 3.2, with Theorem 3.2.1
+    assert section.startswith("Section Exam 2")
+    assert "Theorem 1 . A late fact" in section
+    # a reference to the theorem, inside, and to others, outside
+    assert "Recall Theorem 1 ." in section
+    assert "A list: Theorem 1.1.1, Theorem 3.1.2." in section
+    assert "A mixed list: Theorem 1.1.1, Theorem 1." in section
+    # Chapter 3: its sections are 1 and 2, and blocks are numbered within them
+    assert chapter.startswith("Chapter Exams Section 1 Exam 1 Example 1.1")
+    assert "Theorem 1.2 . Another fact" in chapter
+    assert "Section 2 Exam 2" in chapter
+    assert "Theorem 2.1 . A late fact" in chapter
+    assert "\\tag{2.1}" in chapter
+    assert "3.1" not in chapter and "3.2" not in chapter
+
+
+# Targets that build divisions of their source: several at once
+# ==============================================================
+
+
+def test_divisions_restrictions() -> None:
+    """A target with `divisions` is limited to some formats, cannot be
+    standalone, and names its zip of all the outputs with `.zip`."""
+    project = pr.Project(ptx_version="2")
+    assert project.new_target("a", "pdf", divisions="worksheet").divisions
+    with pytest.raises(pydantic.ValidationError):
+        project.new_target("b", "epub", divisions="worksheet")
+    with pytest.raises(pydantic.ValidationError):
+        project.new_target("d", "pdf", divisions="worksheet", standalone="yes")
+    # the output-filename names a zip of all the outputs
+    with pytest.raises(pydantic.ValidationError, match="must end in"):
+        project.new_target(
+            "e", "pdf", divisions="worksheet", output_filename="sheets.pdf"
+        )
+
+
+def test_selected_divisions(
+    division_project: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Each word of `divisions` is a kind of division, selecting every one
+    that has an xml:id, or else the xml:id of one division.  The result is
+    in document order, each division once.  A division of a named kind with
+    no xml:id is left out, with a warning."""
+    with utils.working_directory(division_project):
+        project = pr.Project.parse()
+
+        def select(divisions: str) -> List[str]:
+            target = project.new_target(
+                f"t{len(project.targets)}", "html", divisions=divisions
+            )
+            return target.selected_divisions()
+
+        assert select("worksheet") == ["ws-week1", "ws-week2"]
+        assert "Unlabeled Extras" in caplog.text
+        assert select("exam2 exam1") == ["exam1", "exam2"]
+        assert select("exam1 worksheet ws-week1") == ["ws-week1", "ws-week2", "exam1"]
+        assert select("chapter") == ["ch-background", "ch-weekly", "ch-exams"]
+        # a "#" marks an xml:id outright, and is optional
+        assert select("#exam2 exam1") == ["exam1", "exam2"]
+        # not an xml:id, and not a kind: the message lists the kinds
+        with pytest.raises(ValueError, match="no element of the source"):
+            select("worksheet no-such-id")
+        with pytest.raises(ValueError, match="name the kind: chapter, exercises"):
+            select("worksheets")
+        # a kind is taken as a kind, so "#" is how to mean an xml:id
+        with pytest.raises(ValueError, match="no element of the source"):
+            select("#worksheet")
+        # a kind the source does not have
+        with pytest.raises(ValueError, match='the kind "handout"'):
+            select("worksheet handout")
+        # the xml:id of something that is not a division
+        with pytest.raises(ValueError, match='is a "theorem"'):
+            select("thm-key")
+        with pytest.raises(ValueError, match="names none"):
+            select("  ")
+        with pytest.raises(ValueError, match="comma"):
+            select("worksheet, exam1")
+
+
+def test_divisions_latex_build(
+    division_project: Path, mocker: Any, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A target selecting several divisions writes one file per division, named for it, and
+    no zip of them all unless asked.  Assets are generated in one pass, not
+    once per division.  LaTeX is a draft route, which is said once."""
+    with utils.working_directory(division_project):
+        project = pr.Project.parse()
+        target = project.new_target("sheets", "latex", divisions="worksheet")
+        generate_assets = mocker.patch.object(pr.Target, "generate_assets")
+        target.build()
+        out_dir = target.output_dir_abspath()
+        assert sorted(p.name for p in out_dir.glob("*.tex")) == [
+            "ws-week1.tex",
+            "ws-week2.tex",
+        ]
+        assert not list(out_dir.glob("*.zip"))
+        week1 = (out_dir / "ws-week1.tex").read_text(encoding="utf-8")
+    assert generate_assets.call_count == 1
+    assert caplog.text.count("experimental draft") == 1
+    assert "Week 1 Exercises" in week1
+    assert "Week 2 Exercises" not in week1
+
+
+def test_divisions_scorm_bundle(division_project: Path) -> None:
+    """With an output-filename, the SCORM packages of several divisions are also
+    gathered into one zip of that name.  Each package inside is complete,
+    and has an identifier of its own."""
+    with utils.working_directory(division_project):
+        project = pr.Project.parse()
+        target = project.new_target(
+            "assignments",
+            "html",
+            compression="scorm",
+            divisions="worksheet #exam1",
+            output_filename="assignments.zip",
+        )
+        target.build(generate=False)
+        out_dir = target.output_dir_abspath()
+        pieces = ["exam1.zip", "ws-week1.zip", "ws-week2.zip"]
+        assert sorted(p.name for p in out_dir.iterdir()) == sorted(
+            pieces + ["assignments.zip"]
+        )
+        with zipfile.ZipFile(out_dir / "assignments.zip") as bundle:
+            assert sorted(bundle.namelist()) == pieces
+            identifiers = set()
+            for piece in pieces:
+                with zipfile.ZipFile(bundle.open(piece)) as package:
+                    assert "course.html" in package.namelist()
+                    manifest = package.read("imsmanifest.xml").decode()
+                    found = re.search(r'identifier="(ptx-course-[^"]+)"', manifest)
+                    assert found is not None
+                    identifiers.add(found.group(1))
+    assert len(identifiers) == 3
+
+
+def test_divisions_bundle_name_clash(division_project: Path) -> None:
+    """A target whose zip would have the name of one of its divisions'
+    outputs is refused, before anything is built."""
+    with utils.working_directory(division_project):
+        project = pr.Project.parse()
+        target = project.new_target(
+            "clash",
+            "html",
+            compression="zip",
+            divisions="worksheet",
+            output_filename="ws-week1.zip",
+        )
+        with pytest.raises(ValueError, match="both a division and the zip"):
+            target.build(generate=False)
+        assert not target.output_dir_abspath().exists()
+
+
+def test_divisions_html_directories(division_project: Path) -> None:
+    """Uncompressed HTML is a directory of files, so each division gets a
+    directory of its own, named for it, and a page beside them lists them."""
+    with utils.working_directory(division_project):
+        project = pr.Project.parse()
+        target = project.new_target("pages", "html", divisions="#exam1 #exam2")
+        target.build(generate=False)
+        out_dir = target.output_dir_abspath()
+        assert sorted(p.name for p in out_dir.iterdir()) == [
+            "exam1",
+            "exam2",
+            "index.html",
+        ]
+        exam2 = (out_dir / "exam2" / "course.html").read_text(encoding="utf-8")
+        index = (out_dir / "index.html").read_text(encoding="utf-8")
+    assert "<title>Exam 2</title>" in exam2
+    # the page that `pretext view` opens leads to each division, by title
+    assert '<a href="exam1/index.html">Exam 1</a>' in index
+    assert '<a href="exam2/index.html">Exam 2</a>' in index
+    assert "<h1>Course Materials</h1>" in index
+
+
+def test_divisions_html_bundle(
+    division_project: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Divisions built as uncompressed HTML can be gathered into one zip too,
+    holding a directory per division.  HTML is the supported route, so no
+    warning of a draft; and a request to build only one `xml:id` is not
+    honored, which the build says."""
+    with utils.working_directory(division_project):
+        project = pr.Project.parse()
+        target = project.new_target(
+            "pages", "html", divisions="#exam1 #exam2", output_filename="pages.zip"
+        )
+        target.build(generate=False, xmlid="exam2")
+        out_dir = target.output_dir_abspath()
+        assert sorted(p.name for p in out_dir.iterdir()) == [
+            "exam1",
+            "exam2",
+            "index.html",
+            "pages.zip",
+        ]
+        with zipfile.ZipFile(out_dir / "pages.zip") as bundle:
+            names = bundle.namelist()
+    assert "exam1/course.html" in names
+    assert "exam2/index.html" in names
+    assert 'build only "exam2" is ignored' in caplog.text
+    assert "experimental draft" not in caplog.text
+
+
+@pytest.mark.skipif(
+    not HAS_XELATEX,
+    reason="Skipped since xelatex isn't found.",
+)
+def test_divisions_pdf_build(division_project: Path) -> None:
+    """A PDF target with several divisions makes one PDF per division."""
+    with utils.working_directory(division_project):
+        project = pr.Project.parse()
+        target = project.new_target("exams", "pdf", divisions="#exam1 #exam2")
+        target.build(generate=False)
+        assert sorted(p.name for p in target.output_dir_abspath().iterdir()) == [
+            "exam1.pdf",
+            "exam2.pdf",
+        ]

@@ -170,6 +170,12 @@ also compiles the document of a `pdf` target taking the `latex` method.</a:docum
           </attribute>
         </optional>
         <optional>
+          <ref name="DivisionsAttribute"/>
+        </optional>
+        <optional>
+          <ref name="DivisionNumberingAttribute"/>
+        </optional>
+        <optional>
           <attribute name="output-filename"/>
         </optional>
       </group>
@@ -205,6 +211,9 @@ separate the route to the PDF from the engine that compiles it.</a:documentation
       </attribute>
     </optional>
     <optional>
+      <ref name="DivisionsAttribute"/>
+    </optional>
+    <optional>
       <attribute name="output-filename"/>
     </optional>
     <optional>
@@ -220,6 +229,9 @@ separate the route to the PDF from the engine that compiles it.</a:documentation
     <attribute name="format">
       <value>latex</value>
     </attribute>
+    <optional>
+      <ref name="DivisionsAttribute"/>
+    </optional>
     <optional>
       <attribute name="output-filename"/>
     </optional>
@@ -342,5 +354,41 @@ separate the route to the PDF from the engine that compiles it.</a:documentation
         <attribute name="html.css.extra"/>
       </optional>
     </element>
+  </define>
+  <define name="DivisionsAttribute">
+    <a:documentation>Experimental. Build divisions of the source as documents of their own, in
+place of the whole source. A list of words separated by spaces. A word that
+is a kind of division (`chapter`, `section`, `subsection`, `subsubsection`,
+`worksheet`, `handout`, `exercises`, `reading-questions`) selects every
+division of that kind that has an `xml:id`; any other word is the `xml:id`
+of one division. (Put a `#` before an `xml:id` that is also the name of a
+kind.)
+
+The target always makes a set of outputs, even for one division. Each is
+named for its division's `xml:id`, and as HTML is a single page; see
+`division-numbering` for how it is numbered. With `output-filename`,
+which must end in `.zip`, the outputs are also gathered into one zip file
+of that name.
+
+The supported use is an `html` target, above all with `compression="scorm"`.
+On a `pdf` or `latex` target this is an unfinished draft, on hold for now:
+numbers can be wrong, and the behavior may change without notice.</a:documentation>
+    <attribute name="divisions"/>
+  </define>
+  <define name="DivisionNumberingAttribute">
+    <a:documentation>Experimental. How each division built by `divisions` is numbered.
+`restart`, the default on an `html` target, numbers it afresh, as if it
+were the whole document: the division has no number of its own, and what
+is inside it counts from 1, so its first table is "Table 1". `document`
+keeps the numbers it has in the whole document. Either way, a
+cross-reference to something outside the division shows that target's
+number in the whole document. On a `pdf` or `latex` target only `document`
+is possible.</a:documentation>
+    <attribute name="division-numbering">
+      <choice>
+        <value>document</value>
+        <value>restart</value>
+      </choice>
+    </attribute>
   </define>
 </grammar>

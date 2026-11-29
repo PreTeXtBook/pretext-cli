@@ -1,6 +1,7 @@
 import datetime
 from hashlib import sha256
 import hashlib
+import html
 import importlib.resources
 import os
 from collections.abc import Generator
@@ -14,7 +15,9 @@ import socketserver
 import socket
 import subprocess
 import time as time
+import unicodedata
 import uuid
+import zipfile
 import logging
 import logging.handlers
 import psutil
@@ -28,7 +31,7 @@ try:
     import pelican.settings  # type: ignore
 except ImportError:
     pass
-from typing import Any, cast, List, Optional
+from typing import Any, cast, List, Optional, Tuple
 
 from . import core, constants, resources, VERSION
 
@@ -477,6 +480,199 @@ def copy_custom_xsl(xsl_path: Path, output_dir: Path) -> None:
         log.debug(e)
         log.debug("Copying core XSL to {symlink} instead.")
         shutil.copytree(resources.resource_base_path() / "core" / "xsl", symlink)
+
+
+# The kinds of division that a target's `divisions` may build as documents
+# of their own.  Each name is also a word of `divisions`, selecting every
+# division of that kind.  See `division_can_stand_alone`.
+STANDALONE_DIVISIONS = frozenset(
+    {
+        "chapter",
+        "section",
+        "subsection",
+        "subsubsection",
+        "worksheet",
+        "handout",
+        "exercises",
+        "reading-questions",
+    }
+)
+
+
+def division_can_stand_alone(element: ET._Element) -> bool:
+    """
+    Decide whether `element`, found in the assembled source by its `xml:id`,
+    may be built as a document of its own by a target's `divisions` attribute.
+
+    In the future, we may want to allow more flexible division structures.
+    For example, blocks (`exercise`, `project`, `example`) are not divisions, so
+    there is no heading to stand in for a title, but we might want to allow a single block to be a standalone "division".
+    """
+    return element.tag in STANDALONE_DIVISIONS
+
+
+def copy_division_xsl(
+    output_dir: Path,
+    converter: str,
+    custom_xsl: Optional[Path] = None,
+    restart_numbering: bool = False,
+) -> Path:
+    """
+    Put the stylesheets that build a single division into `output_dir`, beside
+    a copy of core's XSL, and return the path of the one to apply.
+
+    `converter` is the core conversion to build on, `latex` or `html`.
+
+    `restart_numbering` asks for the division to be numbered afresh, as if it
+    were the whole document, in place of keeping the numbers it has there.
+    That is the work of a further stylesheet, which wraps the usual one, and
+    exists for the `html` converter only.
+
+    `custom_xsl`, if given, is a target's own stylesheet that
+    `copy_custom_xsl` has already placed in `output_dir`.  The division
+    stylesheet then imports it in place of core's, so that both apply.
+    """
+    output_dir = output_dir.resolve()
+    if not (output_dir / "core").exists():
+        log.debug(f"Copying core XSL to {output_dir}/core")
+        shutil.copytree(
+            resources.resource_base_path() / "core" / "xsl", output_dir / "core"
+        )
+    division_xsl = output_dir / f"cli-division-{converter}.xsl"
+    for name in ("cli-division-common.xsl", division_xsl.name):
+        with importlib.resources.path("pretext.resources.division", name) as src:
+            shutil.copy2(src, output_dir / name)
+    if custom_xsl is not None:
+        core_import = f'<xsl:import href="./core/pretext-{converter}.xsl"/>'
+        text = division_xsl.read_text(encoding="utf-8")
+        assert core_import in text
+        division_xsl.write_text(
+            text.replace(core_import, f'<xsl:import href="./{custom_xsl.name}"/>'),
+            encoding="utf-8",
+        )
+    if restart_numbering:
+        restart_xsl = output_dir / f"cli-division-{converter}-restart.xsl"
+        for name in ("cli-division-restart.xsl", restart_xsl.name):
+            with importlib.resources.path("pretext.resources.division", name) as src:
+                shutil.copy2(src, output_dir / name)
+        return restart_xsl
+    return division_xsl
+
+
+def plain_text(element: ET._Element) -> str:
+    """
+    All the text inside `element`, markup dropped, with each run of
+    whitespace made a single space and none at either end.
+    """
+    return " ".join("".join(str(text) for text in element.itertext()).split())
+
+
+def slugify(text: str) -> str:
+    """
+    A short form of `text` fit for an identifier or a file name: lowercase
+    ASCII letters and digits, with a single hyphen in place of each run of
+    anything else, and none at either end.  Accented letters lose their
+    accents; text with no letters or digits at all gives an empty string.
+    """
+    plain = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode()
+    return re.sub(r"[^a-z0-9]+", "-", plain.lower()).strip("-")
+
+
+def scorm_identifier(document: str, division: str) -> str:
+    """
+    A manifest identifier for the SCORM package of one division of a document.
+
+    Core gives every package the same identifier.  Packages made from the
+    divisions of one document are meant to sit side by side in one course, so
+    each needs its own, and it should not change from one build to the next:
+    an LMS may use it to recognize a new upload of a package it already has.
+    The result is a legal XML name, as the manifest's schema requires.
+    """
+    return "ptx-" + re.sub(r"[^A-Za-z0-9_.-]+", "-", f"{document}-{division}")
+
+
+def _is_package_dead_weight(file: Path) -> bool:
+    """
+    True for a file that does nothing inside a zipped package: a JavaScript
+    source map, which only a developer's debugger reads, or a compressed twin
+    of a file beside it, which only a suitably configured web server would
+    serve.  Together these are most of the Runestone files in `_static`.
+    """
+    if file.name.endswith((".map", ".map.gz")):
+        return True
+    return file.suffix == ".gz" and file.with_suffix("").exists()
+
+
+def package_division_html(
+    build_dir: Path, zip_path: Path, identifier: Optional[str] = None
+) -> None:
+    """
+    Zip the HTML built in `build_dir` for one division into `zip_path`,
+    leaving out files in `_static` that are dead weight in a package.
+
+    `identifier`, when given, replaces the identifier of the SCORM manifest
+    that the build is then expected to have made.
+    """
+    if identifier is not None:
+        manifest_path = build_dir / "imsmanifest.xml"
+        manifest = ET.parse(manifest_path)
+        manifest.getroot().set("identifier", identifier)
+        manifest.write(manifest_path, xml_declaration=True, encoding="UTF-8")
+    static_dir = build_dir / "_static"
+    zip_path.parent.mkdir(parents=True, exist_ok=True)
+    dropped = 0
+    with zipfile.ZipFile(zip_path, mode="w", compression=zipfile.ZIP_DEFLATED) as zf:
+        for file in sorted(build_dir.rglob("*")):
+            if not file.is_file():
+                continue
+            if static_dir in file.parents and _is_package_dead_weight(file):
+                dropped += 1
+                continue
+            zf.write(file, file.relative_to(build_dir).as_posix())
+    log.debug(f"Left {dropped} unneeded files out of {zip_path}")
+
+
+def bundle_divisions(pieces: List[Path], zip_path: Path) -> None:
+    """
+    Gather the outputs of a target with `divisions` into the one zip file
+    `zip_path`.  Each of `pieces` is a file, placed at the top of the zip, or
+    a directory, placed there with all it holds.
+    """
+    zip_path.parent.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(zip_path, mode="w", compression=zipfile.ZIP_DEFLATED) as zf:
+        for piece in pieces:
+            if piece.is_dir():
+                for file in sorted(piece.rglob("*")):
+                    if file.is_file():
+                        zf.write(file, file.relative_to(piece.parent).as_posix())
+            else:
+                zf.write(piece, piece.name)
+
+
+def write_divisions_index(
+    index_path: Path, heading: str, entries: List[Tuple[str, str]]
+) -> None:
+    """
+    Write a plain web page at `index_path` that links to the divisions a
+    target built as pages of their own.  Each of `entries` is the text of a
+    link and where it leads, relative to the page.
+    """
+    items = "\n".join(
+        f'  <li><a href="{html.escape(href)}">{html.escape(label)}</a></li>'
+        for label, href in entries
+    )
+    index_path.write_text(
+        "<!DOCTYPE html>\n"
+        "<html>\n<head>\n"
+        '<meta charset="utf-8">\n'
+        '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
+        f"<title>{html.escape(heading)}</title>\n"
+        "</head>\n<body>\n"
+        f"<h1>{html.escape(heading)}</h1>\n"
+        f"<ul>\n{items}\n</ul>\n"
+        "</body>\n</html>\n",
+        encoding="utf-8",
+    )
 
 
 def check_executable(exec_name: str) -> Optional[str]:
