@@ -1181,8 +1181,8 @@ def test_publisher_style_outranks_journal(tmp_path: Path) -> None:
         assert 'csl-style-file="harvard-cite-them-right"' in generated.read_text()
 
 
-# Targets that build a single division
-# ====================================
+# Targets that build divisions of their source: one division at a time
+# =====================================================================
 #
 # The `division` example is a book (`main.ptx`) and the same document as an
 # article (`article.ptx`).  Divisions, blocks, tables and numbered equations
@@ -1199,19 +1199,19 @@ def division_project(tmp_path: Path) -> Path:
 
 
 def test_division_format_restrictions() -> None:
-    """A target can build a single division as HTML (off the Runestone
+    """A target can build divisions as HTML (off the Runestone
     platform), as LaTeX, or as a PDF made through LaTeX; any other
     combination is rejected when the target is made."""
     project = pr.Project(ptx_version="2")
-    assert project.new_target("a", "latex", division="x").division == "x"
-    assert project.new_target("b", "pdf", division="x").division == "x"
-    assert project.new_target("c", "html", division="x").division == "x"
+    assert project.new_target("a", "latex", divisions="x").divisions == "x"
+    assert project.new_target("b", "pdf", divisions="x").divisions == "x"
+    assert project.new_target("c", "html", divisions="x").divisions == "x"
     with pytest.raises(pydantic.ValidationError):
-        project.new_target("d", "pdf", method="fo", division="x")
+        project.new_target("d", "pdf", method="fo", divisions="x")
     with pytest.raises(pydantic.ValidationError):
-        project.new_target("e", "html", platform="runestone", division="x")
+        project.new_target("e", "html", platform="runestone", divisions="x")
     with pytest.raises(pydantic.ValidationError):
-        project.new_target("f", "epub", division="x")
+        project.new_target("f", "epub", divisions="x")
 
 
 def test_division_must_be_able_to_stand_alone(division_project: Path) -> None:
@@ -1219,16 +1219,16 @@ def test_division_must_be_able_to_stand_alone(division_project: Path) -> None:
     the source, or names something that is not a division."""
     with utils.working_directory(division_project):
         project = pr.Project.parse()
-        missing = project.new_target("missing", "latex", division="no-such-id")
+        missing = project.new_target("missing", "latex", divisions="no-such-id")
         with pytest.raises(ValueError, match="no element of the source"):
             missing.build(generate=False)
-        block = project.new_target("block", "latex", division="thm-key")
+        block = project.new_target("block", "latex", divisions="thm-key")
         with pytest.raises(ValueError, match='is a "theorem"'):
             block.build(generate=False)
 
 
 def test_division_latex_build(division_project: Path) -> None:
-    """A division target writes a file named for the division, holding the
+    """A target with `divisions` writes a file named for the division, holding the
     division and nothing from the rest of the document, with LaTeX's
     counters set so the division keeps its number from the whole book."""
     with utils.working_directory(division_project):
@@ -1250,17 +1250,24 @@ def test_division_latex_build(division_project: Path) -> None:
     assert "\\setcounter{section}{2}" in tex
 
 
-def test_division_output_filename(division_project: Path) -> None:
-    """An `output-filename` on a division target wins over the name made
-    from the division."""
+def test_division_alone_is_still_a_set(division_project: Path) -> None:
+    """A target that selects one division behaves as one that selects many:
+    the output is named for the division, and an `output-filename` names a
+    zip of all the outputs, so it cannot name the one output itself."""
     with utils.working_directory(division_project):
         project = pr.Project.parse()
+        with pytest.raises(pydantic.ValidationError, match="must end in"):
+            project.new_target(
+                "named", "latex", divisions="exam1", output_filename="first-exam.tex"
+            )
         target = project.new_target(
-            "named", "latex", division="exam1", output_filename="first-exam.tex"
+            "one", "latex", divisions="exam1", output_filename="exams.zip"
         )
         target.build(generate=False)
-        assert (target.output_dir_abspath() / "first-exam.tex").exists()
-        assert not (target.output_dir_abspath() / "exam1.tex").exists()
+        out_dir = target.output_dir_abspath()
+        assert (out_dir / "exam1.tex").exists()
+        with zipfile.ZipFile(out_dir / "exams.zip") as bundle:
+            assert bundle.namelist() == ["exam1.tex"]
 
 
 def test_division_outward_xref(division_project: Path) -> None:
@@ -1298,7 +1305,7 @@ def test_division_counters_continue(division_project: Path) -> None:
         exam.build(generate=False)
         exam_tex = (exam.output_dir_abspath() / "exam2.tex").read_text()
         week = project.new_target(
-            "week2-article", "latex", source="article.ptx", division="ws-week2"
+            "week2-article", "latex", source="article.ptx", divisions="ws-week2"
         )
         week.build(generate=False)
         week_tex = (week.output_dir_abspath() / "ws-week2.tex").read_text()
@@ -1315,7 +1322,7 @@ def test_division_with_custom_xsl(division_project: Path) -> None:
     with utils.working_directory(division_project):
         project = pr.Project.parse()
         target = project.new_target(
-            "custom", "latex", division="exam1", xsl="custom-latex.xsl"
+            "custom", "latex", divisions="exam1", xsl="custom-latex.xsl"
         )
         target.build(generate=False)
         tex = (target.output_dir_abspath() / "exam1.tex").read_text()
@@ -1324,14 +1331,14 @@ def test_division_with_custom_xsl(division_project: Path) -> None:
 
 
 def test_division_html_build(division_project: Path) -> None:
-    """An HTML division target makes one page, whatever chunking the
+    """An HTML target with `divisions` makes one page per division, whatever chunking the
     document would get, holding the division under its number from the
     whole book, with nothing to navigate to and no search."""
     with utils.working_directory(division_project):
         project = pr.Project.parse()
-        target = project.new_target("web", "html", division="ws-week2")
+        target = project.new_target("web", "html", divisions="ws-week2")
         target.build(generate=False)
-        out_dir = target.output_dir_abspath()
+        out_dir = target.output_dir_abspath() / "ws-week2"
         pages = sorted(p.name for p in out_dir.glob("*.html"))
         page = (out_dir / "course.html").read_text()
         assert not (out_dir / "lunr-pretext-search-index.js").exists()
@@ -1350,12 +1357,12 @@ def test_division_html_outward_xref(division_project: Path) -> None:
     with no link, while one that stays inside is still a link."""
     with utils.working_directory(division_project):
         project = pr.Project.parse()
-        exam1 = project.new_target("exam1-web", "html", division="exam1")
+        exam1 = project.new_target("exam1-web", "html", divisions="exam1")
         exam1.build(generate=False)
-        outward = (exam1.output_dir_abspath() / "course.html").read_text()
-        exam2 = project.new_target("exam2-web", "html", division="exam2")
+        outward = (exam1.output_dir_abspath() / "exam1" / "course.html").read_text()
+        exam2 = project.new_target("exam2-web", "html", divisions="exam2")
         exam2.build(generate=False)
-        inward = (exam2.output_dir_abspath() / "course.html").read_text()
+        inward = (exam2.output_dir_abspath() / "exam2" / "course.html").read_text()
     assert "State Theorem\u00a01.1.1." in outward
     assert "thm-key" not in outward
     assert re.search(r'<a [^>]*href="#thm-late"[^>]*>Theorem.3\.2\.1</a>', inward)
@@ -1367,9 +1374,9 @@ def test_division_html_xref_with_several_targets(division_project: Path) -> None
     core writes for a target it cannot find."""
     with utils.working_directory(division_project):
         project = pr.Project.parse()
-        target = project.new_target("exam2-web", "html", division="exam2")
+        target = project.new_target("exam2-web", "html", divisions="exam2")
         target.build(generate=False)
-        page = (target.output_dir_abspath() / "course.html").read_text()
+        page = (target.output_dir_abspath() / "exam2" / "course.html").read_text()
     assert "missing or not unique" not in page
     assert re.search(r"A list: Theorem.1\.1\.1, Theorem.3\.1\.2\.", page)
     assert re.search(r"A range: Theorem.1\.1\.1\S3\.1\.2\.", page)
@@ -1383,9 +1390,9 @@ def test_division_html_heading_levels(division_project: Path) -> None:
     with utils.working_directory(division_project):
         project = pr.Project.parse()
         for division in ("ch-exams", "exam2", "ws-week2"):
-            target = project.new_target(f"{division}-web", "html", division=division)
+            target = project.new_target(f"{division}-web", "html", divisions=division)
             target.build(generate=False)
-            page = (target.output_dir_abspath() / "course.html").read_text()
+            page = (target.output_dir_abspath() / division / "course.html").read_text()
             assert re.findall(r"<(h[1-6]) [^>]*ptx-banner-heading", page) == ["h1"]
             # the first heading to name a kind of thing is the built division's
             first = re.search(
@@ -1400,7 +1407,7 @@ def test_division_without_title(division_project: Path) -> None:
     with utils.working_directory(division_project):
         project = pr.Project.parse()
         target = project.new_target(
-            "untitled", "html", compression="scorm", division="exam1-exercises"
+            "untitled", "html", compression="scorm", divisions="exam1-exercises"
         )
         target.build(generate=False)
         with zipfile.ZipFile(target.output_dir_abspath() / "exam1-exercises.zip") as zf:
@@ -1412,13 +1419,13 @@ def test_division_without_title(division_project: Path) -> None:
 
 
 def test_division_scorm_package(division_project: Path) -> None:
-    """A division target with SCORM compression makes a zip named for the
+    """A target with `divisions` and SCORM compression makes a zip named for the
     division, whose manifest has the division's title and an identifier
     of its own, and which leaves out source maps and compressed twins."""
     with utils.working_directory(division_project):
         project = pr.Project.parse()
         target = project.new_target(
-            "scorm", "html", compression="scorm", division="ws-week2"
+            "scorm", "html", compression="scorm", divisions="ws-week2"
         )
         target.build(generate=False)
         out_dir = target.output_dir_abspath()
@@ -1446,7 +1453,7 @@ def test_division_document_name(division_project: Path) -> None:
     def name_of(text: str) -> str:
         source.write_text(text)
         with utils.working_directory(division_project):
-            target = pr.Project.parse().new_target("t", "html", division="exam1")
+            target = pr.Project.parse().new_target("t", "html", divisions="exam1")
             return target._document_name()
 
     with_id = original.replace(
@@ -1485,7 +1492,7 @@ def test_division_pdf_numbers_match(
             "piece",
             "pdf",
             source=source,
-            division=division,
+            divisions=division,
             latex_source="yes",
             stringparams={"debug.numbering.check": "yes"},
         )
@@ -1499,73 +1506,78 @@ def test_division_pdf_numbers_match(
     assert "umber mismatch" not in latex_log
 
 
-# Targets that build a collection of divisions
-# ============================================
+# Targets that build divisions of their source: several at once
+# ==============================================================
 
 
-def test_collection_restrictions() -> None:
-    """A collection has the format restrictions of a single division, and a
-    target cannot have both, or be standalone."""
+def test_divisions_restrictions() -> None:
+    """A target with `divisions` is limited to some formats, cannot be
+    standalone, and names its zip of all the outputs with `.zip`."""
     project = pr.Project(ptx_version="2")
-    assert project.new_target("a", "pdf", collection="worksheet").collection
+    assert project.new_target("a", "pdf", divisions="worksheet").divisions
     with pytest.raises(pydantic.ValidationError):
-        project.new_target("b", "epub", collection="worksheet")
+        project.new_target("b", "epub", divisions="worksheet")
     with pytest.raises(pydantic.ValidationError):
-        project.new_target("c", "pdf", collection="worksheet", division="x")
-    with pytest.raises(pydantic.ValidationError):
-        project.new_target("d", "pdf", collection="worksheet", standalone="yes")
-    # the output-filename of a collection names a zip of all its outputs
+        project.new_target("d", "pdf", divisions="worksheet", standalone="yes")
+    # the output-filename names a zip of all the outputs
     with pytest.raises(pydantic.ValidationError, match="must end in"):
         project.new_target(
-            "e", "pdf", collection="worksheet", output_filename="sheets.pdf"
+            "e", "pdf", divisions="worksheet", output_filename="sheets.pdf"
         )
 
 
-def test_collection_divisions(
+def test_selected_divisions(
     division_project: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
-    """A collection selects every division of a named kind and each division
-    named by `#` and its xml:id, in document order and once each.  A division
-    of a named kind with no xml:id is left out, with a warning."""
+    """Each word of `divisions` is a kind of division, selecting every one
+    that has an xml:id, or else the xml:id of one division.  The result is
+    in document order, each division once.  A division of a named kind with
+    no xml:id is left out, with a warning."""
     with utils.working_directory(division_project):
         project = pr.Project.parse()
 
-        def select(collection: str) -> List[str]:
+        def select(divisions: str) -> List[str]:
             target = project.new_target(
-                f"t{len(project.targets)}", "pdf", collection=collection
+                f"t{len(project.targets)}", "html", divisions=divisions
             )
-            return target.collection_divisions()
+            return target.selected_divisions()
 
         assert select("worksheet") == ["ws-week1", "ws-week2"]
         assert "Unlabeled Extras" in caplog.text
-        assert select("#exam2 #exam1") == ["exam1", "exam2"]
-        assert select("#exam1 worksheet #ws-week1") == ["ws-week1", "ws-week2", "exam1"]
+        assert select("exam2 exam1") == ["exam1", "exam2"]
+        assert select("exam1 worksheet ws-week1") == ["ws-week1", "ws-week2", "exam1"]
         assert select("chapter") == ["ch-background", "ch-weekly", "ch-exams"]
+        # a "#" marks an xml:id outright, and is optional
+        assert select("#exam2 exam1") == ["exam1", "exam2"]
+        # not an xml:id, and not a kind: the message lists the kinds
         with pytest.raises(ValueError, match="no element of the source"):
-            select("worksheet #no-such-id")
-        # a kind the source does not have, and a kind that cannot stand alone
-        with pytest.raises(ValueError, match='naming "handout"'):
+            select("worksheet no-such-id")
+        with pytest.raises(ValueError, match="name the kind: chapter, exercises"):
+            select("worksheets")
+        # a kind is taken as a kind, so "#" is how to mean an xml:id
+        with pytest.raises(ValueError, match="no element of the source"):
+            select("#worksheet")
+        # a kind the source does not have
+        with pytest.raises(ValueError, match='the kind "handout"'):
             select("worksheet handout")
-        with pytest.raises(ValueError, match='naming "theorem"'):
-            select("theorem")
-        with pytest.raises(ValueError, match="empty collection"):
+        # the xml:id of something that is not a division
+        with pytest.raises(ValueError, match='is a "theorem"'):
+            select("thm-key")
+        with pytest.raises(ValueError, match="names none"):
             select("  ")
-        # likely slips get a pointed message: an xml:id with no "#", a comma
-        with pytest.raises(ValueError, match="put a # before it: #ws-week1"):
-            select("ws-week1")
         with pytest.raises(ValueError, match="comma"):
-            select("worksheet, #exam1")
+            select("worksheet, exam1")
 
 
-def test_collection_latex_build(
+def test_divisions_latex_build(
     division_project: Path, mocker: Any, caplog: pytest.LogCaptureFixture
 ) -> None:
-    """A collection target writes one file per division, named for it, and
+    """A target selecting several divisions writes one file per division, named for it, and
     no zip of them all unless asked.  Assets are generated in one pass, not
     once per division.  LaTeX is a draft route, which is said once."""
     with utils.working_directory(division_project):
         project = pr.Project.parse()
-        target = project.new_target("sheets", "latex", collection="worksheet")
+        target = project.new_target("sheets", "latex", divisions="worksheet")
         generate_assets = mocker.patch.object(pr.Target, "generate_assets")
         target.build()
         out_dir = target.output_dir_abspath()
@@ -1581,8 +1593,8 @@ def test_collection_latex_build(
     assert "Week 2 Exercises" not in week1
 
 
-def test_collection_scorm_bundle(division_project: Path) -> None:
-    """With an output-filename, a collection of SCORM packages is also
+def test_divisions_scorm_bundle(division_project: Path) -> None:
+    """With an output-filename, the SCORM packages of several divisions are also
     gathered into one zip of that name.  Each package inside is complete,
     and has an identifier of its own."""
     with utils.working_directory(division_project):
@@ -1591,7 +1603,7 @@ def test_collection_scorm_bundle(division_project: Path) -> None:
             "assignments",
             "html",
             compression="scorm",
-            collection="worksheet #exam1",
+            divisions="worksheet #exam1",
             output_filename="assignments.zip",
         )
         target.build(generate=False)
@@ -1613,8 +1625,8 @@ def test_collection_scorm_bundle(division_project: Path) -> None:
     assert len(identifiers) == 3
 
 
-def test_collection_bundle_name_clash(division_project: Path) -> None:
-    """A collection whose zip would have the name of one of its divisions'
+def test_divisions_bundle_name_clash(division_project: Path) -> None:
+    """A target whose zip would have the name of one of its divisions'
     outputs is refused, before anything is built."""
     with utils.working_directory(division_project):
         project = pr.Project.parse()
@@ -1622,44 +1634,54 @@ def test_collection_bundle_name_clash(division_project: Path) -> None:
             "clash",
             "html",
             compression="zip",
-            collection="worksheet",
+            divisions="worksheet",
             output_filename="ws-week1.zip",
         )
-        with pytest.raises(ValueError, match="both a division and its collection"):
+        with pytest.raises(ValueError, match="both a division and the zip"):
             target.build(generate=False)
         assert not target.output_dir_abspath().exists()
 
 
-def test_collection_html_directories(division_project: Path) -> None:
-    """Uncompressed HTML is a directory of files, so each division of a
-    collection gets a directory of its own, named for it."""
+def test_divisions_html_directories(division_project: Path) -> None:
+    """Uncompressed HTML is a directory of files, so each division gets a
+    directory of its own, named for it, and a page beside them lists them."""
     with utils.working_directory(division_project):
         project = pr.Project.parse()
-        target = project.new_target("pages", "html", collection="#exam1 #exam2")
+        target = project.new_target("pages", "html", divisions="#exam1 #exam2")
         target.build(generate=False)
         out_dir = target.output_dir_abspath()
-        assert sorted(p.name for p in out_dir.iterdir()) == ["exam1", "exam2"]
+        assert sorted(p.name for p in out_dir.iterdir()) == [
+            "exam1",
+            "exam2",
+            "index.html",
+        ]
         exam2 = (out_dir / "exam2" / "course.html").read_text()
+        index = (out_dir / "index.html").read_text()
     assert "<title>Exam 2</title>" in exam2
+    # the page that `pretext view` opens leads to each division, by title
+    assert '<a href="exam1/index.html">Exam 1</a>' in index
+    assert '<a href="exam2/index.html">Exam 2</a>' in index
+    assert "<h1>Course Materials</h1>" in index
 
 
-def test_collection_html_bundle(
+def test_divisions_html_bundle(
     division_project: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
-    """A collection of uncompressed HTML can be gathered into one zip too,
+    """Divisions built as uncompressed HTML can be gathered into one zip too,
     holding a directory per division.  HTML is the supported route, so no
-    warning of a draft; and a request for one `xml:id` is not honored by a
-    collection, which says so."""
+    warning of a draft; and a request to build only one `xml:id` is not
+    honored, which the build says."""
     with utils.working_directory(division_project):
         project = pr.Project.parse()
         target = project.new_target(
-            "pages", "html", collection="#exam1 #exam2", output_filename="pages.zip"
+            "pages", "html", divisions="#exam1 #exam2", output_filename="pages.zip"
         )
         target.build(generate=False, xmlid="exam2")
         out_dir = target.output_dir_abspath()
         assert sorted(p.name for p in out_dir.iterdir()) == [
             "exam1",
             "exam2",
+            "index.html",
             "pages.zip",
         ]
         with zipfile.ZipFile(out_dir / "pages.zip") as bundle:
@@ -1674,11 +1696,11 @@ def test_collection_html_bundle(
     not HAS_XELATEX,
     reason="Skipped since xelatex isn't found.",
 )
-def test_collection_pdf_build(division_project: Path) -> None:
-    """A PDF collection makes one PDF per division."""
+def test_divisions_pdf_build(division_project: Path) -> None:
+    """A PDF target with several divisions makes one PDF per division."""
     with utils.working_directory(division_project):
         project = pr.Project.parse()
-        target = project.new_target("exams", "pdf", collection="#exam1 #exam2")
+        target = project.new_target("exams", "pdf", divisions="#exam1 #exam2")
         target.build(generate=False)
         assert sorted(p.name for p in target.output_dir_abspath().iterdir()) == [
             "exam1.pdf",

@@ -1,9 +1,9 @@
 # Roadmap: collections (many divisions of one document, each built as its own output)
 
 **Status (2026-11-29): the work is narrowed to SCORM.** A target with
-`division="<xml:id>"` builds one division as its own HTML page or SCORM package, and
-a target with `collection="..."` builds many of them at once. That route is the one
-being finished, because people are waiting to test it. Building divisions as PDF or
+`divisions="..."` builds each division it names as an HTML page or SCORM package of
+its own. That route is the one being finished, because people are waiting to test
+it. Building divisions as PDF or
 LaTeX also exists on the branch, but as a draft that is on hold: see "Change of
 course" below. The earlier spike is a runnable project in
 [subset-spike/](subset-spike/).
@@ -109,6 +109,39 @@ What is known to be wrong with it:
 - The numbering question above applies with more force, since LaTeX counts for
   itself and each restart needs a counter set by hand.
 
+### One attribute: `divisions`
+
+The first draft had two attributes, `division` for one and `collection` for many.
+They are now one, `divisions`, decided 2026-11-29. **The "as built" sections further
+down were written before the merge and still use the old names**; this section and
+"Configuration" are current.
+
+- **What it holds.** Words separated by spaces. A word that is a kind of division
+  (`chapter`, `section`, `subsection`, `subsubsection`, `worksheet`, `handout`,
+  `exercises`, `reading-questions`) selects every division of that kind that has an
+  `xml:id`. Any other word is the `xml:id` of one division. No `#` is needed; a `#`
+  before a word still forces it to be read as an `xml:id`, for the rare one that is
+  also the name of a kind.
+- **Always a set.** Whether it selects one division or forty, the target makes one
+  output per division, named for the `xml:id`: `hw-01.zip`, or a directory `hw-01/`
+  for HTML that is not compressed. The layout can be read off the manifest and does
+  not change when a second division is added.
+- **`output-filename` always names a zip of all the outputs**, and must end in
+  `.zip`. A single output can no longer be given a name of its own.
+- **A page that lists the divisions.** For HTML that is not compressed, the
+  target's directory gets an `index.html` linking to each division by title, so
+  `pretext view` has something to open.
+- **Not for standalone targets**, which have no output directory to hold a set.
+- **Assets are generated for the whole document**, once, and the record of what
+  was generated is saved, so a second build does not regenerate.
+- **A new kind is a small risk.** If a kind is added later (`project`, say), a
+  document with an `xml:id` of that name would change meaning. The `#` is the way
+  out.
+- **Where the code is.** `Target.selected_divisions` reads the attribute,
+  `Target._build_divisions` loops, `Target._piece_target` makes the copy of the
+  target that builds one division (its `_division` is set, never from a manifest),
+  `utils.bundle_divisions` makes the zip and `utils.write_divisions_index` the page.
+
 ### Slideshows are a later goal
 
 A collection of slideshows should be supported eventually: a course keeps its
@@ -123,7 +156,7 @@ Nothing is designed. Starting points:
   with a standalone target (`pretext build slides -i source/slides/...`). A
   collection would replace that with one target.
 - It needs a third division stylesheet, importing core's `pretext-revealjs.xsl`,
-  and `revealjs` added to the formats that allow `division` and `collection`.
+  and `revealjs` added to the formats that allow `divisions`.
 - Slides are not numbered, so the numbering question does not arise.
 
 ### Getting SCORM right
@@ -140,11 +173,10 @@ Fixed on 2026-11-29, each with a test in `tests/test_project.py`:
   the division's default title ("Exercises").
 - **Heading levels.** The division's heading was an `h6` whatever its depth. It is
   now an `h2`, directly under the `h1` of the banner.
-- **The zip of a collection** must be named with `.zip`; any name was accepted.
+- **The zip of all the outputs** must be named with `.zip`; any name was accepted.
 - **Uncompressed HTML collections** can have an `output-filename` too, and get a
   zip holding a directory per division. The validator used to refuse it.
-- **`-x` on a collection** was silently ignored. It is still ignored, but the CLI
-  says so.
+- **`-x`** was silently ignored. It is still ignored, but the CLI says so.
 - **A zip from an earlier build** is removed before the divisions are built, so a
   failed build cannot leave an old one looking current.
 - **Clearer errors** for an `xml:id` written without its `#`, and for commas.
@@ -169,15 +201,15 @@ Still open:
   the rest and reporting at the end may serve better.
 - **Nothing tells a caller what was built.** `build()` returns nothing. An index
   file (division, title, file) would serve PreTeXt.Plus and bulk upload.
-- **A `division` target regenerates its assets on every build**, because the
-  record of generated assets is not saved when generation is limited to one
-  `xml:id`. Cached kinds are cheap; others are not.
 - **Outputs of divisions that no longer exist** stay in the output directory
   until a build with `-c`.
 - **The page inside a package** is named for the document root, which is
   `root-1-2.html` when the root has no `xml:id`. Harmless, since `index.html`
   leads to it.
-- **`pretext view` and `pretext deploy`** have not been tried on a collection.
+- **`pretext deploy`** has not been tried with such a target, and `pretext view`
+  only by building the page it opens, not by running it.
+- **Assets for the whole document** are generated even when one division is
+  selected, which is slow the first time on a large book.
 
 ## Phase 1 as built
 
@@ -269,9 +301,7 @@ The two user stories, as targets:
   its title.
 - **Work done once, not per division:** parsing and checking the source, cleaning
   the output, and generating assets (for the whole document).
-- **Where the code is.** `Target.collection_divisions` picks the divisions,
-  `Target._build_collection` loops, `Target._piece_target` makes the copy of the
-  target that builds one division, and `utils.bundle_collection` makes the zip.
+- **Where the code is.** See "One attribute: `divisions`" for the present names.
 
 Known cost: **each division is a full conversion of the whole document.** The cut
 happens inside the conversion, so forty worksheets means forty passes of core's
@@ -413,23 +443,26 @@ only against the checkout).
 
 ## Configuration
 
-All of this is built; see the "as built" sections for details.
+All of this is built; see "One attribute: `divisions`" for the rules.
 
 ```xml
-<!-- one division -->
-<target name="exam1" format="pdf" division="exam-one"/>
+<!-- one SCORM package per homework, and a zip of them all -->
+<target name="homework" format="html" compression="scorm"
+        divisions="hw-01 hw-02 hw-03" output-filename="homework.zip"/>
 
-<!-- many divisions, and a zip of them all -->
-<target name="assignments" format="html" compression="scorm"
-        collection="worksheet" output-filename="assignments.zip"/>
+<!-- every worksheet that has an xml:id -->
+<target name="worksheets" format="html" compression="scorm" divisions="worksheet"/>
+
+<!-- one division: still a set, of one, at output/week1/ws-week-one.zip -->
+<target name="week1" format="html" compression="scorm" divisions="ws-week-one"/>
 ```
 
 In Python, as PreTeXt.Plus would use it:
 
 ```python
 target = project.new_target(
-    "assignments", "html", compression="scorm",
-    collection="worksheet", output_filename="assignments.zip",
+    "homework", "html", compression="scorm",
+    divisions="worksheet", output_filename="homework.zip",
 )
 target.build()
 ```
@@ -442,7 +475,7 @@ target.build()
 4. **PDF number fidelity.** *Drafted in Phase 1; on hold with it.*
 5. **Getting SCORM right.** *In progress.* The open items in the section of that
    name, with testers trying real packages in their LMS.
-6. **PreTeXt.Plus.** Expose the collection target in the build service.
+6. **PreTeXt.Plus.** Expose a target with `divisions` in the build service.
 7. **Documentation.** Guide section.
 8. **Collections of slideshows.** See "Slideshows are a later goal".
 9. **PDF, taken up again**, once numbering is settled.
@@ -460,7 +493,7 @@ target.build()
   sections?
 - File names: `xml:id` for now. Would a name made from the title be better for
   an LMS upload dialog?
-- Should a collection write an index (CSV or JSON) listing each division's
+- Should a build write an index (CSV or JSON) listing each division's
   `xml:id`, title and file, for bulk upload or for PreTeXtHub?
 - Should a division with no `xml:id` be buildable, under a name the CLI makes up?
 - Should a collection generate assets only for its divisions? One pass over the
@@ -472,12 +505,12 @@ target.build()
   (`utils.STANDALONE_DIVISIONS`). Parts, appendices and other back matter, and
   blocks such as a single `exercise` or `project`, are refused. A division
   *inside* an appendix is allowed, and is right in HTML but wrong in the PDF draft.
-- Can a collection be narrowed? A kind selects across the whole document, so in the
-  `course` template `collection="worksheet"` takes the in-class activities along
+- Can a selection be narrowed? A kind selects across the whole document, so in the
+  `course` template `divisions="worksheet"` takes the in-class activities along
   with the homework. There is no "worksheets of this chapter" and no exclusion.
-- Does the existing `-x` option keep its present meaning? On a collection it is
-  ignored with a warning. It could instead build just that one division of the
-  collection, which would be handy while writing.
+- Does the existing `-x` option keep its present meaning? With `divisions` it is
+  ignored with a warning. It could instead build just that one of the selected
+  divisions, which would be handy while writing.
 
 ## What changed from the July plan
 

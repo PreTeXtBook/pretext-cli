@@ -169,7 +169,9 @@ also compiles the document of a `pdf` target taking the `latex` method.</a:docum
             </choice>
           </attribute>
         </optional>
-        <ref name="DivisionOrCollection"/>
+        <optional>
+          <ref name="DivisionsAttribute"/>
+        </optional>
         <optional>
           <attribute name="output-filename"/>
         </optional>
@@ -205,7 +207,9 @@ separate the route to the PDF from the engine that compiles it.</a:documentation
         </choice>
       </attribute>
     </optional>
-    <ref name="DivisionOrCollection"/>
+    <optional>
+      <ref name="DivisionsAttribute"/>
+    </optional>
     <optional>
       <attribute name="output-filename"/>
     </optional>
@@ -222,7 +226,9 @@ separate the route to the PDF from the engine that compiles it.</a:documentation
     <attribute name="format">
       <value>latex</value>
     </attribute>
-    <ref name="DivisionOrCollection"/>
+    <optional>
+      <ref name="DivisionsAttribute"/>
+    </optional>
     <optional>
       <attribute name="output-filename"/>
     </optional>
@@ -346,31 +352,24 @@ separate the route to the PDF from the engine that compiles it.</a:documentation
       </optional>
     </element>
   </define>
-  <define name="DivisionOrCollection">
+  <define name="DivisionsAttribute">
     <a:documentation>Experimental. Build divisions of the source as documents of their own, in
-place of the whole source: one division, or a collection of them. The
-supported use is an `html` target, above all with `compression="scorm"`.
-On a `pdf` or `latex` target these are an unfinished draft, on hold for now:
+place of the whole source. A list of words separated by spaces. A word that
+is a kind of division (`chapter`, `section`, `subsection`, `subsubsection`,
+`worksheet`, `handout`, `exercises`, `reading-questions`) selects every
+division of that kind that has an `xml:id`; any other word is the `xml:id`
+of one division. (Put a `#` before an `xml:id` that is also the name of a
+kind.)
+
+The target always makes a set of outputs, even for one division. Each is
+named for its division's `xml:id`, and as HTML is a single page; a division
+keeps the numbers it has in the whole document. With `output-filename`,
+which must end in `.zip`, the outputs are also gathered into one zip file
+of that name.
+
+The supported use is an `html` target, above all with `compression="scorm"`.
+On a `pdf` or `latex` target this is an unfinished draft, on hold for now:
 numbers can be wrong, and the behavior may change without notice.</a:documentation>
-    <optional>
-      <choice>
-        <ref name="DivisionAttribute"/>
-        <ref name="CollectionAttribute"/>
-      </choice>
-    </optional>
-  </define>
-  <define name="DivisionAttribute">
-    <a:documentation>The `xml:id` of one division (a `section`, a `worksheet`, ...). The division
-keeps the numbers it has in the whole document, and the output is named for
-it unless `output-filename` is given. As HTML it is a single page.</a:documentation>
-    <attribute name="division"/>
-  </define>
-  <define name="CollectionAttribute">
-    <a:documentation>Several divisions, each built as `division` would build it. A list,
-separated by spaces, of kinds of division (`worksheet` means every worksheet
-that has an `xml:id`) and of single divisions (an `xml:id` after a `#`).
-Each output is named for its division; with `output-filename`, which must
-end in `.zip`, they are also gathered into one zip file of that name.</a:documentation>
-    <attribute name="collection"/>
+    <attribute name="divisions"/>
   </define>
 </grammar>

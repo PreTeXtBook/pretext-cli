@@ -1,6 +1,7 @@
 import datetime
 from hashlib import sha256
 import hashlib
+import html
 import importlib.resources
 import os
 from collections.abc import Generator
@@ -30,7 +31,7 @@ try:
     import pelican.settings  # type: ignore
 except ImportError:
     pass
-from typing import Any, cast, List, Optional
+from typing import Any, cast, List, Optional, Tuple
 
 from . import core, constants, resources, VERSION
 
@@ -481,8 +482,9 @@ def copy_custom_xsl(xsl_path: Path, output_dir: Path) -> None:
         shutil.copytree(resources.resource_base_path() / "core" / "xsl", symlink)
 
 
-# Names of the divisions that `Target.division` may build as a document of
-# their own.  See `division_can_stand_alone`.
+# The kinds of division that a target's `divisions` may build as documents
+# of their own.  Each name is also a word of `divisions`, selecting every
+# division of that kind.  See `division_can_stand_alone`.
 STANDALONE_DIVISIONS = frozenset(
     {
         "chapter",
@@ -500,7 +502,7 @@ STANDALONE_DIVISIONS = frozenset(
 def division_can_stand_alone(element: ET._Element) -> bool:
     """
     Decide whether `element`, found in the assembled source by its `xml:id`,
-    may be built as a document of its own by a target's `division` attribute.
+    may be built as a document of its own by a target's `divisions` attribute.
 
     In the future, we may want to allow more flexible division structures.
     For example, blocks (`exercise`, `project`, `example`) are not divisions, so
@@ -541,6 +543,14 @@ def copy_division_xsl(
             encoding="utf-8",
         )
     return division_xsl
+
+
+def plain_text(element: ET._Element) -> str:
+    """
+    All the text inside `element`, markup dropped, with each run of
+    whitespace made a single space and none at either end.
+    """
+    return " ".join("".join(str(text) for text in element.itertext()).split())
 
 
 def slugify(text: str) -> str:
@@ -608,9 +618,9 @@ def package_division_html(
     log.debug(f"Left {dropped} unneeded files out of {zip_path}")
 
 
-def bundle_collection(pieces: List[Path], zip_path: Path) -> None:
+def bundle_divisions(pieces: List[Path], zip_path: Path) -> None:
     """
-    Gather the outputs of a collection target into the one zip file
+    Gather the outputs of a target with `divisions` into the one zip file
     `zip_path`.  Each of `pieces` is a file, placed at the top of the zip, or
     a directory, placed there with all it holds.
     """
@@ -623,6 +633,32 @@ def bundle_collection(pieces: List[Path], zip_path: Path) -> None:
                         zf.write(file, file.relative_to(piece.parent).as_posix())
             else:
                 zf.write(piece, piece.name)
+
+
+def write_divisions_index(
+    index_path: Path, heading: str, entries: List[Tuple[str, str]]
+) -> None:
+    """
+    Write a plain web page at `index_path` that links to the divisions a
+    target built as pages of their own.  Each of `entries` is the text of a
+    link and where it leads, relative to the page.
+    """
+    items = "\n".join(
+        f'  <li><a href="{html.escape(href)}">{html.escape(label)}</a></li>'
+        for label, href in entries
+    )
+    index_path.write_text(
+        "<!DOCTYPE html>\n"
+        "<html>\n<head>\n"
+        '<meta charset="utf-8">\n'
+        '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
+        f"<title>{html.escape(heading)}</title>\n"
+        "</head>\n<body>\n"
+        f"<h1>{html.escape(heading)}</h1>\n"
+        f"<ul>\n{items}\n</ul>\n"
+        "</body>\n</html>\n",
+        encoding="utf-8",
+    )
 
 
 def check_executable(exec_name: str) -> Optional[str]:
