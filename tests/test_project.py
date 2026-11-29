@@ -1237,7 +1237,7 @@ def test_division_latex_build(division_project: Path) -> None:
         target.build(generate=False)
         out_dir = target.output_dir_abspath()
         assert not (out_dir / "main.tex").exists()
-        tex = (out_dir / "ws-week2.tex").read_text()
+        tex = (out_dir / "ws-week2.tex").read_text(encoding="utf-8")
     assert "Week 2 Exercises" in tex
     # other divisions, earlier and later, are gone
     assert "Week 1 Exercises" not in tex
@@ -1278,7 +1278,7 @@ def test_division_outward_xref(division_project: Path) -> None:
         project = pr.Project.parse()
         target = project.get_target("exam1")
         target.build(generate=False)
-        tex = (target.output_dir_abspath() / "exam1.tex").read_text()
+        tex = (target.output_dir_abspath() / "exam1.tex").read_text(encoding="utf-8")
     # the theorem is 1.1.1 in the whole book, and is not in this document
     assert re.search(r"Theorem~\{\\xreffont 1\.1\.1\}", tex)
     assert "thm-key" not in tex
@@ -1291,7 +1291,7 @@ def test_division_article_title(division_project: Path) -> None:
         project = pr.Project.parse()
         target = project.get_target("exam2-article")
         target.build(generate=False)
-        tex = (target.output_dir_abspath() / "exam2.tex").read_text()
+        tex = (target.output_dir_abspath() / "exam2.tex").read_text(encoding="utf-8")
     assert "\\renewcommand{\\maketitle}{}" in tex
 
 
@@ -1303,12 +1303,14 @@ def test_division_counters_continue(division_project: Path) -> None:
         project = pr.Project.parse()
         exam = project.get_target("exam2-article")
         exam.build(generate=False)
-        exam_tex = (exam.output_dir_abspath() / "exam2.tex").read_text()
+        exam_tex = (exam.output_dir_abspath() / "exam2.tex").read_text(encoding="utf-8")
         week = project.new_target(
             "week2-article", "latex", source="article.ptx", divisions="ws-week2"
         )
         week.build(generate=False)
-        week_tex = (week.output_dir_abspath() / "ws-week2.tex").read_text()
+        week_tex = (week.output_dir_abspath() / "ws-week2.tex").read_text(
+            encoding="utf-8"
+        )
     # the first exam has an example and a theorem, so this theorem is third
     assert "\\setcounter{tcb@cnt@block}{2}" in exam_tex
     # week 1 has one table and one numbered equation
@@ -1325,22 +1327,25 @@ def test_division_with_custom_xsl(division_project: Path) -> None:
             "custom", "latex", divisions="exam1", xsl="custom-latex.xsl"
         )
         target.build(generate=False)
-        tex = (target.output_dir_abspath() / "exam1.tex").read_text()
+        tex = (target.output_dir_abspath() / "exam1.tex").read_text(encoding="utf-8")
     assert "CUSTOM-XSL-MARKER" in tex
     assert "Exam 2" not in tex
 
 
 def test_division_html_build(division_project: Path) -> None:
-    """An HTML target with `divisions` makes one page per division, whatever chunking the
-    document would get, holding the division under its number from the
-    whole book, with nothing to navigate to and no search."""
+    """An HTML target with `divisions` makes one page per division, whatever
+    chunking the document would get, with nothing to navigate to and no
+    search.  Asked to keep the document's numbers, the division has the
+    number it has in the whole book."""
     with utils.working_directory(division_project):
         project = pr.Project.parse()
-        target = project.new_target("web", "html", divisions="ws-week2")
+        target = project.new_target(
+            "web", "html", divisions="ws-week2", division_numbering="document"
+        )
         target.build(generate=False)
         out_dir = target.output_dir_abspath() / "ws-week2"
         pages = sorted(p.name for p in out_dir.glob("*.html"))
-        page = (out_dir / "course.html").read_text()
+        page = (out_dir / "course.html").read_text(encoding="utf-8")
         assert not (out_dir / "lunr-pretext-search-index.js").exists()
     # the page is the document root's, and "index.html" leads to it
     assert pages == ["course.html", "index.html"]
@@ -1359,13 +1364,18 @@ def test_division_html_outward_xref(division_project: Path) -> None:
         project = pr.Project.parse()
         exam1 = project.new_target("exam1-web", "html", divisions="exam1")
         exam1.build(generate=False)
-        outward = (exam1.output_dir_abspath() / "exam1" / "course.html").read_text()
+        outward = (exam1.output_dir_abspath() / "exam1" / "course.html").read_text(
+            encoding="utf-8"
+        )
         exam2 = project.new_target("exam2-web", "html", divisions="exam2")
         exam2.build(generate=False)
-        inward = (exam2.output_dir_abspath() / "exam2" / "course.html").read_text()
+        inward = (exam2.output_dir_abspath() / "exam2" / "course.html").read_text(
+            encoding="utf-8"
+        )
     assert "State Theorem\u00a01.1.1." in outward
     assert "thm-key" not in outward
-    assert re.search(r'<a [^>]*href="#thm-late"[^>]*>Theorem.3\.2\.1</a>', inward)
+    # numbered afresh by default: Theorem 3.2.1 of the book is the first here
+    assert re.search(r'<a [^>]*href="#thm-late"[^>]*>Theorem.1</a>', inward)
 
 
 def test_division_html_xref_with_several_targets(division_project: Path) -> None:
@@ -1376,12 +1386,14 @@ def test_division_html_xref_with_several_targets(division_project: Path) -> None
         project = pr.Project.parse()
         target = project.new_target("exam2-web", "html", divisions="exam2")
         target.build(generate=False)
-        page = (target.output_dir_abspath() / "exam2" / "course.html").read_text()
+        page = (target.output_dir_abspath() / "exam2" / "course.html").read_text(
+            encoding="utf-8"
+        )
     assert "missing or not unique" not in page
     assert re.search(r"A list: Theorem.1\.1\.1, Theorem.3\.1\.2\.", page)
     assert re.search(r"A range: Theorem.1\.1\.1\S3\.1\.2\.", page)
     # one target outside the division and one inside it
-    assert re.search(r"A mixed list: Theorem.1\.1\.1, Theorem.3\.2\.1\.", page)
+    assert re.search(r"A mixed list: Theorem.1\.1\.1, Theorem.1\.", page)
 
 
 def test_division_html_heading_levels(division_project: Path) -> None:
@@ -1392,7 +1404,9 @@ def test_division_html_heading_levels(division_project: Path) -> None:
         for division in ("ch-exams", "exam2", "ws-week2"):
             target = project.new_target(f"{division}-web", "html", divisions=division)
             target.build(generate=False)
-            page = (target.output_dir_abspath() / division / "course.html").read_text()
+            page = (target.output_dir_abspath() / division / "course.html").read_text(
+                encoding="utf-8"
+            )
             assert re.findall(r"<(h[1-6]) [^>]*ptx-banner-heading", page) == ["h1"]
             # the first heading to name a kind of thing is the built division's
             first = re.search(
@@ -1448,7 +1462,7 @@ def test_division_document_name(division_project: Path) -> None:
     the `xml:id` of its root, else its title as a slug, else the name of
     its source file."""
     source = division_project / "source" / "main.ptx"
-    original = source.read_text()
+    original = source.read_text(encoding="utf-8")
 
     def name_of(text: str) -> str:
         source.write_text(text)
@@ -1501,9 +1515,73 @@ def test_division_pdf_numbers_match(
         assert (out_dir / f"{division}.pdf").exists()
         latex_log = (out_dir / (Path(source).stem + ".log")).read_text(errors="replace")
     # the check ran...
-    assert "ptxnumbercheck" in (out_dir / (Path(source).stem + ".tex")).read_text()
+    assert "ptxnumbercheck" in (out_dir / (Path(source).stem + ".tex")).read_text(
+        encoding="utf-8"
+    )
     # ...and found nothing
     assert "umber mismatch" not in latex_log
+
+
+def test_division_numbering_setting() -> None:
+    """`division-numbering` says how the divisions of `divisions` are
+    numbered, so it needs `divisions`.  Left out, an HTML target numbers
+    each division afresh; PDF and LaTeX can only keep the document's
+    numbers."""
+    project = pr.Project(ptx_version="2")
+    assert project.new_target("a", "html", divisions="x")._restart_numbering()
+    kept = project.new_target("b", "html", divisions="x", division_numbering="document")
+    assert kept.division_numbering == pr.DivisionNumbering.DOCUMENT
+    assert not kept._restart_numbering()
+    assert not project.new_target("c", "pdf", divisions="x")._restart_numbering()
+    with pytest.raises(pydantic.ValidationError, match='has no "divisions"'):
+        project.new_target("d", "html", division_numbering="restart")
+    with pytest.raises(pydantic.ValidationError, match="only supported for"):
+        project.new_target("e", "pdf", divisions="x", division_numbering="restart")
+    with pytest.raises(pydantic.ValidationError):
+        project.new_target("f", "html", divisions="x", division_numbering="fresh")
+
+
+def test_division_numbered_afresh(division_project: Path) -> None:
+    """Unless told to keep the document's numbers, an HTML division is
+    numbered as if it were the whole document: it has no number itself,
+    what is inside it counts from 1, and no number begins with the
+    division's old number.  A target outside the division keeps its number
+    from the whole document."""
+
+    def text_of(page: Path) -> str:
+        html = page.read_text(encoding="utf-8")
+        body = html[html.index("<section class=") :]
+        return " ".join(re.sub(r"<[^>]+>", " ", body).split())
+
+    with utils.working_directory(division_project):
+        project = pr.Project.parse()
+        target = project.new_target(
+            "fresh", "html", divisions="ws-week2 exam2 ch-exams"
+        )
+        target.build(generate=False)
+        out_dir = target.output_dir_abspath()
+        worksheet = text_of(out_dir / "ws-week2" / "course.html")
+        section = text_of(out_dir / "exam2" / "course.html")
+        chapter = text_of(out_dir / "ch-exams" / "course.html")
+    # Worksheet 2.3, with equation (2.3.1) and the second table of its chapter
+    assert worksheet.startswith("Worksheet Week 2 Exercises")
+    assert "\\tag{1}" in worksheet
+    assert "Table 1 . Cubes" in worksheet
+    assert "2.3" not in worksheet
+    # Section 3.2, with Theorem 3.2.1
+    assert section.startswith("Section Exam 2")
+    assert "Theorem 1 . A late fact" in section
+    # a reference to the theorem, inside, and to others, outside
+    assert "Recall Theorem 1 ." in section
+    assert "A list: Theorem 1.1.1, Theorem 3.1.2." in section
+    assert "A mixed list: Theorem 1.1.1, Theorem 1." in section
+    # Chapter 3: its sections are 1 and 2, and blocks are numbered within them
+    assert chapter.startswith("Chapter Exams Section 1 Exam 1 Example 1.1")
+    assert "Theorem 1.2 . Another fact" in chapter
+    assert "Section 2 Exam 2" in chapter
+    assert "Theorem 2.1 . A late fact" in chapter
+    assert "\\tag{2.1}" in chapter
+    assert "3.1" not in chapter and "3.2" not in chapter
 
 
 # Targets that build divisions of their source: several at once
@@ -1586,7 +1664,7 @@ def test_divisions_latex_build(
             "ws-week2.tex",
         ]
         assert not list(out_dir.glob("*.zip"))
-        week1 = (out_dir / "ws-week1.tex").read_text()
+        week1 = (out_dir / "ws-week1.tex").read_text(encoding="utf-8")
     assert generate_assets.call_count == 1
     assert caplog.text.count("experimental draft") == 1
     assert "Week 1 Exercises" in week1
@@ -1655,8 +1733,8 @@ def test_divisions_html_directories(division_project: Path) -> None:
             "exam2",
             "index.html",
         ]
-        exam2 = (out_dir / "exam2" / "course.html").read_text()
-        index = (out_dir / "index.html").read_text()
+        exam2 = (out_dir / "exam2" / "course.html").read_text(encoding="utf-8")
+        index = (out_dir / "index.html").read_text(encoding="utf-8")
     assert "<title>Exam 2</title>" in exam2
     # the page that `pretext view` opens leads to each division, by title
     assert '<a href="exam1/index.html">Exam 1</a>' in index

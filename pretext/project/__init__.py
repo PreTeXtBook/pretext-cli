@@ -49,6 +49,14 @@ log = logging.getLogger("ptxlogger")
 XML_ID = "{http://www.w3.org/XML/1998/namespace}id"
 
 
+class DivisionNumbering(str, Enum):
+    # A division built on its own is numbered afresh, as if it were the whole
+    # document.  The default for HTML.
+    RESTART = "restart"
+    # A division built on its own keeps the numbers it has in the whole document.
+    DOCUMENT = "document"
+
+
 class Format(str, Enum):
     HTML = "html"
     LATEX = "latex"
@@ -235,6 +243,11 @@ class Target(pxml.BaseXmlModel, tag="target", search_mode=SearchMode.UNORDERED):
                 f'Target "{self.name}" has format "{self.format.value}", which does not support '
                 'method="fo".  Only format="pdf" can be built through XSL-FO.'
             )
+        if self.division_numbering is not None and self.divisions is None:
+            raise ValueError(
+                f'Target "{self.name}" has "division-numbering", which says how the divisions '
+                'named by "divisions" are numbered, but it has no "divisions".'
+            )
         if self.divisions is not None:
             if (
                 self.format not in (Format.PDF, Format.LATEX, Format.HTML)
@@ -249,6 +262,14 @@ class Target(pxml.BaseXmlModel, tag="target", search_mode=SearchMode.UNORDERED):
             if self.is_standalone():
                 raise ValueError(
                     f'Target "{self.name}" is standalone, so it cannot have "divisions".'
+                )
+            if (
+                self.division_numbering == DivisionNumbering.RESTART
+                and self.format != Format.HTML
+            ):
+                raise ValueError(
+                    f'Target "{self.name}" has division-numbering="restart", which is only '
+                    'supported for format="html".'
                 )
             if (
                 self.output_filename is not None
@@ -291,14 +312,26 @@ class Target(pxml.BaseXmlModel, tag="target", search_mode=SearchMode.UNORDERED):
     # The target always makes a set of outputs, even for one division: each
     # is named for its division's `xml:id` (a directory of that name, for
     # HTML that is not compressed).  An `output_filename`, which must end in
-    # `.zip`, names one zip file gathering them all.  A division keeps the
-    # numbers it has in the whole document.
+    # `.zip`, names one zip file gathering them all.  How a division is
+    # numbered is up to `division_numbering`.
     #
     # The supported use is the `html` format (not on Runestone), above all
     # with `compression="scorm"`.  The `pdf` (by the `latex` method) and
     # `latex` formats are accepted too, but as an unfinished draft that is
     # on hold: see `_warn_if_division_draft` and `docs/subset-build-roadmap.md`.
     divisions: t.Optional[str] = pxml.attr(name="divisions", default=None)
+    # How each division built by `divisions` is numbered.  `restart`, the
+    # default for the `html` format, numbers it afresh, as if it were the
+    # whole document: the division itself has no number, divisions inside
+    # it count from 1, and its first table is "Table 1".  `document` keeps
+    # the numbers it has in the whole document: "Table 5.3.1", or "Table 7"
+    # where the document is numbered straight through.  Either way, a
+    # cross-reference that leaves the division shows the target's number in
+    # the whole document.  The `pdf` and `latex` formats can only keep the
+    # document's numbers, so that is their default.  See `_restart_numbering`.
+    division_numbering: t.Optional[DivisionNumbering] = pxml.attr(
+        name="division-numbering", default=None
+    )
 
     # Specify whether this target is intended for standalone building
     standalone: t.Optional[str] = pxml.attr(name="standalone", default=None)
@@ -1166,6 +1199,7 @@ class Target(pxml.BaseXmlModel, tag="target", search_mode=SearchMode.UNORDERED):
                     tmp_xsl_path,
                     "html" if self.format == Format.HTML else "latex",
                     custom_xsl,
+                    restart_numbering=self._restart_numbering(),
                 )
 
             # warn if "publisher" is one of the string-param keys:
@@ -1391,6 +1425,14 @@ class Target(pxml.BaseXmlModel, tag="target", search_mode=SearchMode.UNORDERED):
                 return None
             return self._division_output_name(self._division)
         return self.output_filename
+
+    def _restart_numbering(self) -> bool:
+        """
+        Whether a division this target builds is numbered afresh, as if it were the whole document, in place of keeping the numbers it has there.  That is what `division_numbering` says, and when it says nothing, it is so for HTML only.
+        """
+        if self.division_numbering is None:
+            return self.format == Format.HTML
+        return self.division_numbering == DivisionNumbering.RESTART
 
     def _division_output_name(self, xmlid: str) -> str:
         """

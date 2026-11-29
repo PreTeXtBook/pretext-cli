@@ -57,38 +57,77 @@ older than `CORE_COMMIT`: run `uv run python scripts/fetch_core.py`, and
 An adversarial review on 2026-11-28, and a test document made from the `course`
 template, changed three things.
 
-### Numbering is an open question again
+### Numbering: each piece starts afresh
 
 Decision 3 below says a piece keeps the numbers it has in the whole document. In
 the test document that looks wrong. The `course` template numbers everything at
 level 0, so there is one run of numbers across the whole course, and Homework 3,
-built alone, shows its only table as "Table 2" and refers to "Worksheet Exercise 4"
-with nothing to say which worksheet.
+built alone, shows its only table as "Table 2".
 
-What Oscar would rather have: **each piece stands on its own**, with numbers that
-start over inside it.
+What Oscar wants: **each piece can stand on its own**, with numbers that start
+over inside it, as if the division were the root of the document.
 
-Why that is not available today: numbers are stamped during core's assembly from an
-element's position in the whole document. When divisions are numbered at level 0
-there is a single counter for the whole document and no setting that restarts it
-per division. (At a deeper level the counter does restart in each division, but the
-number then carries the division's own, as in "Table 2.3.1".)
+**Built 2026-11-29, and made the default for HTML the same day** at Oscar's
+word. The attribute `division-numbering` chooses: `restart` (the default on an
+`html` target) or `document` (keep the whole document's numbers, the only choice
+and so the default on `pdf` and `latex`).
 
-Ways it could be done, none of them started:
+```xml
+<!-- numbered afresh -->
+<target name="homework" format="html" compression="scorm" divisions="worksheet"/>
+<!-- the whole document's numbers -->
+<target name="homework-as-in-book" format="html" compression="scorm"
+        divisions="worksheet" division-numbering="document"/>
+```
 
-- **In core.** Let a conversion number a subtree as if it were the document: make
-  the cut a real assembly pass that runs before the numbers are stamped, or offer a
-  restart of numbering per division. This is the right place, and something to
-  raise upstream later.
-- **In the CLI.** Rewrite the stamps in the pruned copy. That repeats core's
-  numbering rules in a second place, so it is not planned.
+What `restart` does:
 
-One tension to settle in any design: a reference that leaves the piece ("see
-Definition 1 in the Week 1 notes") shows the target's number from the whole
-document, which a reader can match against the course site. If the piece renumbers
-itself, its own numbers and those borrowed ones no longer belong to one scheme.
+- The division has no number of its own ("Worksheet Homework 3", "Section Exam 2").
+- Divisions inside it count from 1. A chapter built alone has "Section 1" and
+  "Section 2", not "3.1" and "3.2".
+- Blocks, equations and footnotes count from 1, and their numbers lose the parts
+  that named the division and its ancestors: "Table 1" for "Table 5.3.1", and in
+  that chapter built alone, "Theorem 2.1" for "Theorem 3.2.1".
+- The publication file's numbering levels still decide where counting starts
+  over, read as they are in the whole document.
+- **A reference that leaves the division shows the target's number in the whole
+  document**, since that target is not on the page to be renumbered. A reader can
+  match it against the course site, but it does not belong to the page's own
+  scheme: a chapter built alone can say "Theorem 1.1.1" of an outside theorem
+  beside its own "Example 1.1". This is the tension noted when the question was
+  opened, and it is not resolved. Showing the target's title in place of its
+  number is one way out.
 
-**For now, pieces keep the whole document's numbers.** Testers should be told.
+How it works. An earlier note here said this would mean repeating core's numbering
+rules in the CLI. That was wrong. Core numbers a document in the last two passes
+of its assembly, `augment` (levels and division numbers) and `serial-stamp`
+(blocks, equations, footnotes), and both go only by where an element sits in the
+tree they are given. So `cli-division-restart.xsl` runs those same two passes
+again on the pruned tree:
+
+- The copy of the division drops the numbers stamped on the full document.
+- An override of `augment` makes the division and each ancestor count for
+  nothing: no number of its own, none handed down. Levels are kept.
+- The two passes are begun exactly as core's assembly begins them, and `$root` is
+  the result.
+- One named template of core's, `block-structure-number`, is replaced. It cuts
+  or pads the number a block builds on to the publication file's level; the
+  replacement shortens that by the number of parts the division's own number
+  had. This is the one place core's logic is copied, about twenty lines, and it
+  must be kept in step with `pretext-numbers.xsl`.
+- All of this is in a stylesheet of its own, `cli-division-html-restart.xsl`,
+  which imports the usual one. With `document` numbering nothing of it is
+  loaded.
+
+The passes are the same in core at `34afc80`, `799363b` and `f6d4b762d`.
+
+Not done:
+
+- **PDF and LaTeX.** `restart` is refused there. It may turn out to be the better
+  base for the PDF route when that is taken up, since LaTeX's own counters start
+  from nothing too.
+- **Core.** Doing the cut inside core's assembly, before the numbers are stamped,
+  would remove the need for any of this. Still worth raising upstream.
 
 ### PDF and LaTeX are on hold
 
@@ -106,8 +145,9 @@ What is known to be wrong with it:
 - Footnote numbers restart.
 - A collection built with `latex-source="yes"` or `--latex` keeps the LaTeX source
   of its last division only, since every division writes `main.tex`.
-- The numbering question above applies with more force, since LaTeX counts for
-  itself and each restart needs a counter set by hand.
+- A cross-reference to a target outside the division can lose a parameter on its
+  way to core: `cli-division-latex.xsl` falls back with `xsl:apply-imports`,
+  which does not pass parameters on in libxslt (checked 2026-11-29).
 
 ### One attribute: `divisions`
 
@@ -381,8 +421,9 @@ Footnote numbers are not handled.
 3. **A piece keeps its numbers from the full document by default** ("Worksheet 2.2",
    "Theorem 3.1.2"). Publication settings can already suppress division numbers
    where an author wants none. Restarting at 1 everywhere is not the default.
-   *Reopened 2026-11-29*: Oscar would now rather each piece stand on its own. See
-   "Numbering is an open question again". Until that is settled, this holds.
+   *Reopened 2026-11-29*: Oscar would now rather each piece stand on its own, and
+   since 2026-11-29 that is the default for HTML. See "Numbering: each piece starts
+   afresh". `division-numbering="document"` keeps the numbers.
 4. **The document title of a piece is the division's title.** It shows in the HTML
    banner and in the SCORM manifest, so packages are easy to tell apart in an LMS.
    A theme that hides the banner handles the case where no banner is wanted.

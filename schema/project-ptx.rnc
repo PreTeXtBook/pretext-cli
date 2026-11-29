@@ -82,6 +82,7 @@ HtmlAttributes = (
 	(attribute platform { "runestone" }?
 	| (attribute compression { "zip" | "scorm" }?,
 	DivisionsAttribute?,
+	DivisionNumberingAttribute?,
 	attribute output-filename { text }?))
 )
 
@@ -157,8 +158,8 @@ Stringparams = element stringparams {
 ## kind.)
 ##
 ## The target always makes a set of outputs, even for one division. Each is
-## named for its division's `xml:id`, and as HTML is a single page; a division
-## keeps the numbers it has in the whole document. With `output-filename`,
+## named for its division's `xml:id`, and as HTML is a single page; see
+## `division-numbering` for how it is numbered. With `output-filename`,
 ## which must end in `.zip`, the outputs are also gathered into one zip file
 ## of that name.
 ##
@@ -166,5 +167,15 @@ Stringparams = element stringparams {
 ## On a `pdf` or `latex` target this is an unfinished draft, on hold for now:
 ## numbers can be wrong, and the behavior may change without notice.
 DivisionsAttribute = attribute divisions { text }
+
+## Experimental. How each division built by `divisions` is numbered.
+## `restart`, the default on an `html` target, numbers it afresh, as if it
+## were the whole document: the division has no number of its own, and what
+## is inside it counts from 1, so its first table is "Table 1". `document`
+## keeps the numbers it has in the whole document. Either way, a
+## cross-reference to something outside the division shows that target's
+## number in the whole document. On a `pdf` or `latex` target only `document`
+## is possible.
+DivisionNumberingAttribute = attribute division-numbering { "document" | "restart" }
 
 }

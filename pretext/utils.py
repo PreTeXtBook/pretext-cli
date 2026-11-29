@@ -512,13 +512,21 @@ def division_can_stand_alone(element: ET._Element) -> bool:
 
 
 def copy_division_xsl(
-    output_dir: Path, converter: str, custom_xsl: Optional[Path] = None
+    output_dir: Path,
+    converter: str,
+    custom_xsl: Optional[Path] = None,
+    restart_numbering: bool = False,
 ) -> Path:
     """
     Put the stylesheets that build a single division into `output_dir`, beside
     a copy of core's XSL, and return the path of the one to apply.
 
     `converter` is the core conversion to build on, `latex` or `html`.
+
+    `restart_numbering` asks for the division to be numbered afresh, as if it
+    were the whole document, in place of keeping the numbers it has there.
+    That is the work of a further stylesheet, which wraps the usual one, and
+    exists for the `html` converter only.
 
     `custom_xsl`, if given, is a target's own stylesheet that
     `copy_custom_xsl` has already placed in `output_dir`.  The division
@@ -542,6 +550,12 @@ def copy_division_xsl(
             text.replace(core_import, f'<xsl:import href="./{custom_xsl.name}"/>'),
             encoding="utf-8",
         )
+    if restart_numbering:
+        restart_xsl = output_dir / f"cli-division-{converter}-restart.xsl"
+        for name in ("cli-division-restart.xsl", restart_xsl.name):
+            with importlib.resources.path("pretext.resources.division", name) as src:
+                shutil.copy2(src, output_dir / name)
+        return restart_xsl
     return division_xsl
 
 
