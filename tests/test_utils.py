@@ -473,6 +473,13 @@ def test_cannot_find_project(tmp_path: Path) -> None:
         assert not utils.cannot_find_project(task="build")
 
 
+def test_slugify() -> None:
+    assert utils.slugify("Collections Test Course") == "collections-test-course"
+    assert utils.slugify("  Calculus I: Limits & More!  ") == "calculus-i-limits-more"
+    assert utils.slugify("Álgebra Lineal") == "algebra-lineal"
+    assert utils.slugify("???") == ""
+
+
 def test_scorm_identifier() -> None:
     """The identifier of a division's SCORM package names the document and
     the division, is the same on every call, and is a legal XML name."""

@@ -31,9 +31,15 @@
 <!-- search script, and no index for it to load                  -->
 <xsl:variable name="has-native-search" select="false()"/>
 
-<!-- An ancestor renders as nothing -->
+<!-- An ancestor renders as nothing.  It has no heading, so the   -->
+<!-- heading level it was handed goes on unchanged, and the       -->
+<!-- division's heading comes right below the page's own ("h2"    -->
+<!-- under the "h1" of the banner), however deep the division is. -->
 <xsl:template match="*[@pi:division = 'ancestor']">
-    <xsl:apply-templates select="*[@pi:division]"/>
+    <xsl:param name="heading-level"/>
+    <xsl:apply-templates select="*[@pi:division]">
+        <xsl:with-param name="heading-level" select="$heading-level"/>
+    </xsl:apply-templates>
 </xsl:template>
 
 </xsl:stylesheet>

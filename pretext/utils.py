@@ -14,6 +14,7 @@ import socketserver
 import socket
 import subprocess
 import time as time
+import unicodedata
 import uuid
 import zipfile
 import logging
@@ -540,6 +541,17 @@ def copy_division_xsl(
             encoding="utf-8",
         )
     return division_xsl
+
+
+def slugify(text: str) -> str:
+    """
+    A short form of `text` fit for an identifier or a file name: lowercase
+    ASCII letters and digits, with a single hyphen in place of each run of
+    anything else, and none at either end.  Accented letters lose their
+    accents; text with no letters or digits at all gives an empty string.
+    """
+    plain = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode()
+    return re.sub(r"[^a-z0-9]+", "-", plain.lower()).strip("-")
 
 
 def scorm_identifier(document: str, division: str) -> str:

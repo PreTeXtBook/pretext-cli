@@ -66,7 +66,7 @@
         <title>Exam 1</title>
         <example xml:id="example-sample"><statement><p>A sample.</p></statement></example>
         <theorem xml:id="thm-another"><statement><p>Another fact.</p></statement></theorem>
-        <exercises>
+        <exercises xml:id="exam1-exercises">
           <exercise><statement><p>State <xref ref="thm-key"/>.</p></statement></exercise>
           <exercise><statement><p>Prove it.</p></statement></exercise>
         </exercises>
@@ -74,6 +74,9 @@
       <section xml:id="exam2">
         <title>Exam 2</title>
         <p>Recall <xref ref="thm-late"/>.</p>
+        <!-- cross-references with several targets: a list and a range that -->
+        <!-- leave the division, and a list that is partly inside it        -->
+        <p>A list: <xref ref="thm-key thm-another"/>. A range: <xref first="thm-key" last="thm-another"/>. A mixed list: <xref ref="thm-key thm-late"/>.</p>
         <theorem xml:id="thm-late">
           <statement><p>A late fact: <md number="yes"><mrow xml:id="eq-late">1 &lt; 2</mrow></md>.</p></statement>
         </theorem>

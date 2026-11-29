@@ -1,6 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- Build one division of a document as its own LaTeX document. -->
 <!-- See "cli-division-common.xsl" for the approach.              -->
+<!--                                                              -->
+<!-- EXPERIMENTAL DRAFT, on hold (2026-11-29) while the HTML and  -->
+<!-- SCORM route is made solid.  Known to be wrong for a division -->
+<!-- inside an appendix or a part (their numbers are not numerals, -->
+<!-- so no counter is set), and for footnote numbers.  The CLI    -->
+<!-- warns whenever it applies this stylesheet.                   -->
 <!DOCTYPE xsl:stylesheet [
     <!ENTITY % entities SYSTEM "./core/entities.ent">
     %entities;

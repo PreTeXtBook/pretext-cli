@@ -1361,6 +1361,56 @@ def test_division_html_outward_xref(division_project: Path) -> None:
     assert re.search(r'<a [^>]*href="#thm-late"[^>]*>Theorem.3\.2\.1</a>', inward)
 
 
+def test_division_html_xref_with_several_targets(division_project: Path) -> None:
+    """A cross-reference to a list or a range of targets, some or all of
+    them outside the division, is its usual text, and not the placeholder
+    core writes for a target it cannot find."""
+    with utils.working_directory(division_project):
+        project = pr.Project.parse()
+        target = project.new_target("exam2-web", "html", division="exam2")
+        target.build(generate=False)
+        page = (target.output_dir_abspath() / "course.html").read_text()
+    assert "missing or not unique" not in page
+    assert re.search(r"A list: Theorem.1\.1\.1, Theorem.3\.1\.2\.", page)
+    assert re.search(r"A range: Theorem.1\.1\.1\S3\.1\.2\.", page)
+    # one target outside the division and one inside it
+    assert re.search(r"A mixed list: Theorem.1\.1\.1, Theorem.3\.2\.1\.", page)
+
+
+def test_division_html_heading_levels(division_project: Path) -> None:
+    """The division's heading comes right under the page's: an "h2" below
+    the "h1" of the banner, however deep the division is in the document."""
+    with utils.working_directory(division_project):
+        project = pr.Project.parse()
+        for division in ("ch-exams", "exam2", "ws-week2"):
+            target = project.new_target(f"{division}-web", "html", division=division)
+            target.build(generate=False)
+            page = (target.output_dir_abspath() / "course.html").read_text()
+            assert re.findall(r"<(h[1-6]) [^>]*ptx-banner-heading", page) == ["h1"]
+            # the first heading to name a kind of thing is the built division's
+            first = re.search(
+                r'<(h[1-6]) class="heading[^"]*">\s*<span class="type">', page
+            )
+            assert first is not None and first.group(1) == "h2", division
+
+
+def test_division_without_title(division_project: Path) -> None:
+    """A division with no title of its own gives its page, and its package
+    in an LMS, the default title of its kind, never an empty one."""
+    with utils.working_directory(division_project):
+        project = pr.Project.parse()
+        target = project.new_target(
+            "untitled", "html", compression="scorm", division="exam1-exercises"
+        )
+        target.build(generate=False)
+        with zipfile.ZipFile(target.output_dir_abspath() / "exam1-exercises.zip") as zf:
+            manifest = zf.read("imsmanifest.xml").decode()
+            page = zf.read("course.html").decode()
+    assert "<title>Exercises</title>" in manifest
+    assert "<title/>" not in manifest
+    assert "<title>Exercises</title>" in page
+
+
 def test_division_scorm_package(division_project: Path) -> None:
     """A division target with SCORM compression makes a zip named for the
     division, whose manifest has the division's title and an identifier
@@ -1384,6 +1434,30 @@ def test_division_scorm_package(division_project: Path) -> None:
     assert "ptx_scorm_events.js" in page
     assert any(name.endswith("ptx_scorm_events.js") for name in names)
     assert not [name for name in names if name.endswith((".map", ".gz"))]
+
+
+def test_division_document_name(division_project: Path) -> None:
+    """The document's part of a SCORM identifier is its `document-id`, else
+    the `xml:id` of its root, else its title as a slug, else the name of
+    its source file."""
+    source = division_project / "source" / "main.ptx"
+    original = source.read_text()
+
+    def name_of(text: str) -> str:
+        source.write_text(text)
+        with utils.working_directory(division_project):
+            target = pr.Project.parse().new_target("t", "html", division="exam1")
+            return target._document_name()
+
+    with_id = original.replace(
+        "<docinfo>", "<docinfo><document-id>my-course</document-id>"
+    )
+    no_root_id = original.replace('<book xml:id="course">', "<book>")
+    no_title = no_root_id.replace("<title>Course Materials</title>", "", 1)
+    assert name_of(with_id) == "my-course"
+    assert name_of(original) == "course"
+    assert name_of(no_root_id) == "course-materials"
+    assert name_of(no_title) == "main"
 
 
 @pytest.mark.skipif(
@@ -1440,6 +1514,11 @@ def test_collection_restrictions() -> None:
         project.new_target("c", "pdf", collection="worksheet", division="x")
     with pytest.raises(pydantic.ValidationError):
         project.new_target("d", "pdf", collection="worksheet", standalone="yes")
+    # the output-filename of a collection names a zip of all its outputs
+    with pytest.raises(pydantic.ValidationError, match="must end in"):
+        project.new_target(
+            "e", "pdf", collection="worksheet", output_filename="sheets.pdf"
+        )
 
 
 def test_collection_divisions(
@@ -1471,12 +1550,19 @@ def test_collection_divisions(
             select("theorem")
         with pytest.raises(ValueError, match="empty collection"):
             select("  ")
+        # likely slips get a pointed message: an xml:id with no "#", a comma
+        with pytest.raises(ValueError, match="put a # before it: #ws-week1"):
+            select("ws-week1")
+        with pytest.raises(ValueError, match="comma"):
+            select("worksheet, #exam1")
 
 
-def test_collection_latex_build(division_project: Path, mocker: Any) -> None:
+def test_collection_latex_build(
+    division_project: Path, mocker: Any, caplog: pytest.LogCaptureFixture
+) -> None:
     """A collection target writes one file per division, named for it, and
     no zip of them all unless asked.  Assets are generated in one pass, not
-    once per division."""
+    once per division.  LaTeX is a draft route, which is said once."""
     with utils.working_directory(division_project):
         project = pr.Project.parse()
         target = project.new_target("sheets", "latex", collection="worksheet")
@@ -1490,6 +1576,7 @@ def test_collection_latex_build(division_project: Path, mocker: Any) -> None:
         assert not list(out_dir.glob("*.zip"))
         week1 = (out_dir / "ws-week1.tex").read_text()
     assert generate_assets.call_count == 1
+    assert caplog.text.count("experimental draft") == 1
     assert "Week 1 Exercises" in week1
     assert "Week 2 Exercises" not in week1
 
@@ -1554,6 +1641,33 @@ def test_collection_html_directories(division_project: Path) -> None:
         assert sorted(p.name for p in out_dir.iterdir()) == ["exam1", "exam2"]
         exam2 = (out_dir / "exam2" / "course.html").read_text()
     assert "<title>Exam 2</title>" in exam2
+
+
+def test_collection_html_bundle(
+    division_project: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A collection of uncompressed HTML can be gathered into one zip too,
+    holding a directory per division.  HTML is the supported route, so no
+    warning of a draft; and a request for one `xml:id` is not honored by a
+    collection, which says so."""
+    with utils.working_directory(division_project):
+        project = pr.Project.parse()
+        target = project.new_target(
+            "pages", "html", collection="#exam1 #exam2", output_filename="pages.zip"
+        )
+        target.build(generate=False, xmlid="exam2")
+        out_dir = target.output_dir_abspath()
+        assert sorted(p.name for p in out_dir.iterdir()) == [
+            "exam1",
+            "exam2",
+            "pages.zip",
+        ]
+        with zipfile.ZipFile(out_dir / "pages.zip") as bundle:
+            names = bundle.namelist()
+    assert "exam1/course.html" in names
+    assert "exam2/index.html" in names
+    assert 'build only "exam2" is ignored' in caplog.text
+    assert "experimental draft" not in caplog.text
 
 
 @pytest.mark.skipif(

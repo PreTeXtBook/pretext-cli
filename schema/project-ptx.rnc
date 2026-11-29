@@ -149,7 +149,10 @@ Stringparams = element stringparams {
 }
 
 ## Experimental. Build divisions of the source as documents of their own, in
-## place of the whole source: one division, or a collection of them.
+## place of the whole source: one division, or a collection of them. The
+## supported use is an `html` target, above all with `compression="scorm"`.
+## On a `pdf` or `latex` target these are an unfinished draft, on hold for now:
+## numbers can be wrong, and the behavior may change without notice.
 DivisionOrCollection = (DivisionAttribute | CollectionAttribute)?
 
 ## The `xml:id` of one division (a `section`, a `worksheet`, ...). The division
@@ -160,8 +163,8 @@ DivisionAttribute = attribute division { text }
 ## Several divisions, each built as `division` would build it. A list,
 ## separated by spaces, of kinds of division (`worksheet` means every worksheet
 ## that has an `xml:id`) and of single divisions (an `xml:id` after a `#`).
-## Each output is named for its division; with `output-filename`, they are also
-## gathered into one zip file of that name.
+## Each output is named for its division; with `output-filename`, which must
+## end in `.zip`, they are also gathered into one zip file of that name.
 CollectionAttribute = attribute collection { text }
 
 }

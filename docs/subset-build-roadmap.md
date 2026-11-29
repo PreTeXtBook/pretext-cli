@@ -1,10 +1,12 @@
 # Roadmap: collections (many divisions of one document, each built as its own output)
 
-**Status: Phases 1 to 3 are implemented on the `collections` branch (2026-11-23).
-A target with `division="<xml:id>"` builds one division as its own PDF, LaTeX file,
-HTML page, or SCORM package, and a target with `collection="..."` builds many of
-them at once.** PreTeXt.Plus and documentation are still to do. The earlier spike
-is a runnable project in [subset-spike/](subset-spike/).
+**Status (2026-11-29): the work is narrowed to SCORM.** A target with
+`division="<xml:id>"` builds one division as its own HTML page or SCORM package, and
+a target with `collection="..."` builds many of them at once. That route is the one
+being finished, because people are waiting to test it. Building divisions as PDF or
+LaTeX also exists on the branch, but as a draft that is on hold: see "Change of
+course" below. The earlier spike is a runnable project in
+[subset-spike/](subset-spike/).
 
 This replaces the plan of 2026-07-12 (wrap one division in an empty `article` and
 build that). The section "What changed from the July plan" records what was dropped
@@ -31,23 +33,156 @@ flags alone.
 
 ## Picking this up
 
-State on 2026-11-23, on the `collections` branch:
+State on 2026-11-29, on the `collections` branch:
 
-- Phases 1 to 3 are done, with tests that pass against both the pinned core and a
-  core checkout at `f560a2b52`. See the three "as built" sections.
-- Next is Phase 5, exposing a collection target in the PreTeXt.Plus build service,
-  and Phase 6, the Guide.
-- No package has been loaded into a real LMS yet. That is the check most worth
-  doing before anyone relies on this.
-- One decision is waiting on Oscar: which elements may be built alone. The answer
-  lives in `division_can_stand_alone` in `pretext/utils.py`, marked `TODO(human)`,
-  and is a conservative guess for now.
+- **SCORM and HTML are the supported route.** Oscar loaded the packages from the
+  test document into an LMS and they display. Whether scores reach the gradebook
+  has not been confirmed.
+- **PDF and LaTeX are a draft on hold.** The code stays, the CLI warns when it is
+  used, and the CHANGELOG and schema say so.
+- **The test document** is `projects/collections-course` in the `pretext-testing`
+  repository: the `course` template plus three homework worksheets of interactive
+  exercises, with its own `project.ptx`. Build it with this branch's CLI.
+- **Next:** the open items under "Getting SCORM right" below, then PreTeXt.Plus
+  and the Guide.
+The tests run against whichever core the CLI is using. On 2026-11-29 that was a
+linked checkout at `f6d4b762d`; on 2026-11-28 it was the pinned `34afc80`.
 
 If the CLI reports a missing file under `~/.ptx/<version>/core`, the bundled core is
 older than `CORE_COMMIT`: run `uv run python scripts/fetch_core.py`, and
 `scripts/symlink_core.py` again if core is linked.
 
+## Change of course (2026-11-29)
+
+An adversarial review on 2026-11-28, and a test document made from the `course`
+template, changed three things.
+
+### Numbering is an open question again
+
+Decision 3 below says a piece keeps the numbers it has in the whole document. In
+the test document that looks wrong. The `course` template numbers everything at
+level 0, so there is one run of numbers across the whole course, and Homework 3,
+built alone, shows its only table as "Table 2" and refers to "Worksheet Exercise 4"
+with nothing to say which worksheet.
+
+What Oscar would rather have: **each piece stands on its own**, with numbers that
+start over inside it.
+
+Why that is not available today: numbers are stamped during core's assembly from an
+element's position in the whole document. When divisions are numbered at level 0
+there is a single counter for the whole document and no setting that restarts it
+per division. (At a deeper level the counter does restart in each division, but the
+number then carries the division's own, as in "Table 2.3.1".)
+
+Ways it could be done, none of them started:
+
+- **In core.** Let a conversion number a subtree as if it were the document: make
+  the cut a real assembly pass that runs before the numbers are stamped, or offer a
+  restart of numbering per division. This is the right place, and something to
+  raise upstream later.
+- **In the CLI.** Rewrite the stamps in the pruned copy. That repeats core's
+  numbering rules in a second place, so it is not planned.
+
+One tension to settle in any design: a reference that leaves the piece ("see
+Definition 1 in the Week 1 notes") shows the target's number from the whole
+document, which a reader can match against the course site. If the piece renumbers
+itself, its own numbers and those borrowed ones no longer belong to one scheme.
+
+**For now, pieces keep the whole document's numbers.** Testers should be told.
+
+### PDF and LaTeX are on hold
+
+The code for building a division as PDF or LaTeX stays on the branch as an
+experimental draft. It is labelled as such in four places: a warning each time
+such a target is built (`Target._warn_if_division_draft`), the CHANGELOG, the
+manifest schema, and the head of `cli-division-latex.xsl`. Its tests still run.
+
+What is known to be wrong with it:
+
+- A division inside an appendix prints "0.1" where the number is "A.1", and its
+  blocks and equations follow. The ancestor's number is a letter, so no LaTeX
+  counter is set, and nothing switches LaTeX to appendix numbering. A division
+  inside a part with Roman numerals takes the same path (not built to check).
+- Footnote numbers restart.
+- A collection built with `latex-source="yes"` or `--latex` keeps the LaTeX source
+  of its last division only, since every division writes `main.tex`.
+- The numbering question above applies with more force, since LaTeX counts for
+  itself and each restart needs a counter set by hand.
+
+### Slideshows are a later goal
+
+A collection of slideshows should be supported eventually: a course keeps its
+slide decks in one source and one target builds a deck per class meeting or week.
+Nothing is designed. Starting points:
+
+- The format would be `revealjs`, whose output is one HTML file, so each piece is a
+  file named for its division, as a PDF is.
+- A `slideshow` is divided into `section`s that hold the `slide`s, so the natural
+  piece is one `section`, with its title on the title slide.
+- The `course` template now keeps each deck in a file of its own and builds it
+  with a standalone target (`pretext build slides -i source/slides/...`). A
+  collection would replace that with one target.
+- It needs a third division stylesheet, importing core's `pretext-revealjs.xsl`,
+  and `revealjs` added to the formats that allow `division` and `collection`.
+- Slides are not numbered, so the numbering question does not arise.
+
+### Getting SCORM right
+
+Fixed on 2026-11-29, each with a test in `tests/test_project.py`:
+
+- **A cross-reference with several targets.** A list (`ref="a b"`) or a range
+  (`first`, `last`) with a target outside the division made core's placeholder
+  text and a failed build. Now it shows its usual text, unlinked. Core makes the
+  text from the `xref` as it stands in the full tree. In a list that mixes targets
+  inside and outside the division, none is linked.
+- **A division with no title** (an `exercises`, say) gave an empty page title, an
+  empty banner, and an empty title in the SCORM manifest. The document now takes
+  the division's default title ("Exercises").
+- **Heading levels.** The division's heading was an `h6` whatever its depth. It is
+  now an `h2`, directly under the `h1` of the banner.
+- **The zip of a collection** must be named with `.zip`; any name was accepted.
+- **Uncompressed HTML collections** can have an `output-filename` too, and get a
+  zip holding a directory per division. The validator used to refuse it.
+- **`-x` on a collection** was silently ignored. It is still ignored, but the CLI
+  says so.
+- **A zip from an earlier build** is removed before the divisions are built, so a
+  failed build cannot leave an old one looking current.
+- **Clearer errors** for an `xml:id` written without its `#`, and for commas.
+- **The manifest identifier of a template course.** The `course` template has no
+  `document-id` and no `xml:id` on its `book`, so every such course got
+  `ptx-main-<division>`. The document is now named by a slug of its title when it
+  has neither (`ptx-collections-test-course-hw-01`). Changing the title changes the
+  identifier, so a course that will be re-uploaded should set a `document-id`.
+
+Still open:
+
+- **Scores in a real LMS.** The packages display; a score arriving in the
+  gradebook, and a re-upload being recognized as the same package, are unchecked.
+- **Every package carries all of `external/` and `generated/`.** A file used only
+  by another division is in every piece. That is wasted size for homework and a
+  disclosure problem for quizzes. Proposed: carry only the external files the
+  division names by `@source`, and document the rest.
+- **Front matter is dropped**, so a piece has no author, copyright or license
+  line. Fine for homework; for a chapter of a licensed book the attribution goes
+  missing.
+- **A failure stops the collection** at the first division that fails. Building
+  the rest and reporting at the end may serve better.
+- **Nothing tells a caller what was built.** `build()` returns nothing. An index
+  file (division, title, file) would serve PreTeXt.Plus and bulk upload.
+- **A `division` target regenerates its assets on every build**, because the
+  record of generated assets is not saved when generation is limited to one
+  `xml:id`. Cached kinds are cheap; others are not.
+- **Outputs of divisions that no longer exist** stay in the output directory
+  until a build with `-c`.
+- **The page inside a package** is named for the document root, which is
+  `root-1-2.html` when the root has no `xml:id`. Harmless, since `index.html`
+  leads to it.
+- **`pretext view` and `pretext deploy`** have not been tried on a collection.
+
 ## Phase 1 as built
+
+**On hold as of 2026-11-29: an experimental draft.** See "PDF and LaTeX are on
+hold" above for what is known to be wrong.
 
 A target in the manifest, or `Project.new_target(...)` in Python:
 
@@ -90,8 +225,8 @@ project `tests/examples/projects/division`.
   (`Target._build_division_package`, `utils.package_division_html`). That is where
   the next two points happen.
 - **Manifest identifier.** `ptx-<document>-<division>`, where the document is
-  named by `docinfo/document-id`, else the root's `xml:id`, else the source file
-  name. It is the same on every build.
+  named by `docinfo/document-id`, else the root's `xml:id`, else a slug of its
+  title, else the source file name. It is the same on every build.
 - **Size.** About 2 MB for the test worksheet, down from 10 MB. Files in `_static`
   that do nothing in a package are left out: JavaScript source maps, and the
   compressed twin (`x.js.gz`) of any file that is also there uncompressed. Those
@@ -182,6 +317,8 @@ Footnote numbers are not handled.
 3. **A piece keeps its numbers from the full document by default** ("Worksheet 2.2",
    "Theorem 3.1.2"). Publication settings can already suppress division numbers
    where an author wants none. Restarting at 1 everywhere is not the default.
+   *Reopened 2026-11-29*: Oscar would now rather each piece stand on its own. See
+   "Numbering is an open question again". Until that is settled, this holds.
 4. **The document title of a piece is the division's title.** It shows in the HTML
    banner and in the SCORM manifest, so packages are easy to tell apart in an LMS.
    A theme that hides the banner handles the case where no banner is wanted.
@@ -265,8 +402,8 @@ only against the checkout).
 - **Navigation is still on the page.** *Fixed in Phase 2.*
 - **Footnote numbers** in a PDF restart, where they would otherwise continue from
   earlier in the document.
-- **Only single-target references are handled.** A reference with a list or a range
-  of targets that leaves the piece is not marked.
+- **Only single-target references are handled.** *Fixed 2026-11-29*: a list or a
+  range that leaves the piece shows its usual text, unlinked.
 - **A target's own custom stylesheet.** *Fixed in Phase 1*: the division stylesheet
   imports it.
 - **The approach leans on core internals**: the `$serial-stamp` variable, the
@@ -299,15 +436,19 @@ target.build()
 
 ## Phases
 
-1. **One piece, PDF.** *Done 2026-11-23.* See "Phase 1 as built".
+1. **One piece, PDF.** *Drafted 2026-11-23; on hold since 2026-11-29.*
 2. **One piece, SCORM.** *Done 2026-11-23.* See "Phase 2 as built".
 3. **Collections.** *Done 2026-11-23.* See "Phase 3 as built".
-4. **PDF number fidelity.** *Done in Phase 1*, except footnotes.
-5. **PreTeXt.Plus.** Expose the collection target in the build service.
-6. **Documentation.** Guide section and CHANGELOG entry.
-7. **Later, upstream.** Move the pruning into core's assembly as a real pass, with
-   the shell ancestors and literal LaTeX numbers handled there. The CLI stylesheets
-   then shrink to nothing.
+4. **PDF number fidelity.** *Drafted in Phase 1; on hold with it.*
+5. **Getting SCORM right.** *In progress.* The open items in the section of that
+   name, with testers trying real packages in their LMS.
+6. **PreTeXt.Plus.** Expose the collection target in the build service.
+7. **Documentation.** Guide section.
+8. **Collections of slideshows.** See "Slideshows are a later goal".
+9. **PDF, taken up again**, once numbering is settled.
+10. **Later, upstream.** Move the pruning into core's assembly as a real pass, with
+    the shell ancestors, standalone numbering, and literal LaTeX numbers handled
+    there. The CLI stylesheets then shrink to nothing.
 
 ## Open questions
 
@@ -326,12 +467,17 @@ target.build()
   whole document is simple, but wasteful for three exams out of a large book.
 - Should outward references link to a deployed copy of the full book when the
   publication file gives a base URL?
-- What may be a piece? Phase 1 allows `chapter`, `section`, `subsection`,
-  `subsubsection`, `worksheet`, `handout`, `exercises` and `reading-questions`.
-  Parts, appendices and other back matter, and blocks such as a single `exercise`
-  or `project`, are refused for now. This is Oscar's call
-  (`division_can_stand_alone`).
-- Does the existing `-x` option keep its present meaning?
+- What may be a piece? `chapter`, `section`, `subsection`, `subsubsection`,
+  `worksheet`, `handout`, `exercises` and `reading-questions` are allowed
+  (`utils.STANDALONE_DIVISIONS`). Parts, appendices and other back matter, and
+  blocks such as a single `exercise` or `project`, are refused. A division
+  *inside* an appendix is allowed, and is right in HTML but wrong in the PDF draft.
+- Can a collection be narrowed? A kind selects across the whole document, so in the
+  `course` template `collection="worksheet"` takes the in-class activities along
+  with the homework. There is no "worksheets of this chapter" and no exclusion.
+- Does the existing `-x` option keep its present meaning? On a collection it is
+  ignored with a warning. It could instead build just that one division of the
+  collection, which would be handy while writing.
 
 ## What changed from the July plan
 
