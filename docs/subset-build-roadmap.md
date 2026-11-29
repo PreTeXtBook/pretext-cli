@@ -142,6 +142,40 @@ down were written before the merge and still use the old names**; this section a
   target that builds one division (its `_division` is set, never from a manifest),
   `utils.bundle_divisions` makes the zip and `utils.write_divisions_index` the page.
 
+### Standalone targets are a different thing, and stay
+
+Noted by Oscar on 2026-11-29, so the two are not confused again.
+
+A standalone target (`standalone="yes"`, built with
+`pretext build <target> -i path/to/file.ptx`) exists so that a **one-off document
+can be built without setting up a whole project**. That purpose is untouched by
+`divisions`, and standalone targets are not being replaced.
+
+How the two differ:
+
+- A standalone target builds **a file**, which must be a complete `<pretext>`
+  document. It sees only that file, so numbers start at 1 and a reference to
+  anything elsewhere is broken.
+- A `divisions` target builds **pieces of the project's document**. A piece keeps
+  the document's macros, numbers and cross-reference text.
+- The two cannot be combined: a standalone target with `divisions` is refused.
+
+One thing found while comparing them: the `course` template offers standalone
+`pdf` and `scorm` targets, but its worksheets are bare `<worksheet>` files that
+`main.ptx` includes, not complete documents. Building one standalone
+(`pretext build scorm -i source/homework/homework-03.ptx`) fails: core cannot tell
+the document type, and the zip holds no page. Standalone works there for the
+slide decks, which are complete documents.
+
+**A project for another time:** give authors a standalone-like way to "build this
+one division", made with `divisions` underneath. Today that takes a target in the
+manifest naming the one `xml:id`. The wish is for something as quick as the
+standalone command, where the author names a division (or perhaps the file that
+holds it) and gets that division built from the whole document, with no target
+written for it. Nothing is designed. Questions it would raise: how the division
+is named on the command line (the idle `-x` option is one candidate), which
+target supplies the format and publication file, and where the output goes.
+
 ### Slideshows are a later goal
 
 A collection of slideshows should be supported eventually: a course keeps its
@@ -479,6 +513,8 @@ target.build()
 7. **Documentation.** Guide section.
 8. **Collections of slideshows.** See "Slideshows are a later goal".
 9. **PDF, taken up again**, once numbering is settled.
+   Also for another time: a quick, standalone-like way to build one division. See
+   "Standalone targets are a different thing, and stay".
 10. **Later, upstream.** Move the pruning into core's assembly as a real pass, with
     the shell ancestors, standalone numbering, and literal LaTeX numbers handled
     there. The CLI stylesheets then shrink to nothing.
