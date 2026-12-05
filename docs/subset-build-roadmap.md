@@ -5,8 +5,8 @@
 its own. That route is the one being finished, because people are waiting to test
 it. Building divisions as PDF or
 LaTeX also exists on the branch, but as a draft that is on hold: see "Change of
-course" below. The earlier spike is a runnable project in
-[subset-spike/](subset-spike/).
+course" below. The earlier spike was a runnable project in `docs/subset-spike/`,
+removed after the feature merged (it is still in commit `04f6728`).
 
 This replaces the plan of 2026-07-12 (wrap one division in an empty `article` and
 build that). The section "What changed from the July plan" records what was dropped
@@ -475,7 +475,7 @@ copy of the source and nothing is assembled twice.
 ## Spike results (2026-11-22)
 
 Run with the development CLI linked to the core checkout at `f560a2b52`, on a
-three-chapter sample book ([subset-spike/source/main.ptx](subset-spike/source/main.ptx))
+three-chapter sample book (`docs/subset-spike/source/main.ptx`, since removed)
 and an article-rooted copy of it. Pieces tried: two worksheets and a section.
 
 | Check | Result |

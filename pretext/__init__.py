@@ -18,7 +18,7 @@ from single_version import get_version
 
 VERSION = get_version("pretext", Path(__file__).parent.parent)
 
-CORE_COMMIT = "34afc8027a3bc3f5efd64dba86ac1265556dc4d0"
+CORE_COMMIT = "c2790c434049dee495fcd7e6fb0a96d6dbe6bf90"
 
 
 def activate() -> None:
