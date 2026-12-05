@@ -9,6 +9,10 @@ Instructions: Add a subsection under `[Unreleased]` for additions, fixes, change
 
 ## [Unreleased]
 
+### Added
+
+- `pretext deploy` repeats core's request to search engines for an unlisted publication.  When the publication file of any deployed target sets `<html unlisted="yes">`, every page of the landing site the CLI generates carries `<meta name="robots" content="noindex, nofollow, noai, noimageai">`, just as core puts on the pages of the publication itself.  A custom site (`site/site.ptx`) can override this with `<ptx-unlisted>yes</ptx-unlisted>` or `<ptx-unlisted>no</ptx-unlisted>`.  Requires a version of core with the `unlisted` option.
+
 ## [2.58.0] - 2026-12-05
 
 Includes updates to core through commit: [c2790c4](https://github.com/PreTeXtBook/pretext/commit/c2790c434049dee495fcd7e6fb0a96d6dbe6bf90)
