@@ -640,6 +640,23 @@ class Target(pxml.BaseXmlModel, tag="target", search_mode=SearchMode.UNORDERED):
             first("/publication/common/citation-stylesheet-language/@style"),
         )
 
+    def publication_unlisted(self) -> bool:
+        """
+        Whether the publication file marks the HTML output as unlisted
+        (`/publication/html/@unlisted` is `yes`), asking search engines and
+        other crawlers to not index its pages nor follow their links.  Core
+        puts that request on every page it writes; the CLI repeats it on
+        the landing site it generates for a deployment.
+        """
+        try:
+            publication = ET.parse(self.publication_abspath())
+        except Exception:
+            # a malformed publication file is reported, loudly, elsewhere
+            return False
+        values = publication.xpath("/publication/html/@unlisted")
+        assert isinstance(values, t.List)
+        return bool(values) and str(values[0]).strip() == "yes"
+
     def journal_csl_style(self, journal: str) -> t.Optional[str]:
         """
         The CSL style a journal supplies, from core's list of supported
@@ -2631,6 +2648,23 @@ class Project(pxml.BaseXmlModel, tag="project", search_mode=SearchMode.UNORDERED
                         (t.name.capitalize(), t.deploy_path())
                         for t in self.deploy_targets()
                     ]
+                    # The landing page links to every deployed target, so if
+                    # any of them is unlisted, the landing page is too: it
+                    # would otherwise lead crawlers straight to it.  A custom
+                    # site may still say otherwise with `ptx-unlisted`.
+                    unlisted = [
+                        tgt.name
+                        for tgt in self.deploy_targets()
+                        if tgt.publication_unlisted()
+                    ]
+                    if unlisted:
+                        config["PTX_UNLISTED"] = "yes"
+                        log.info(
+                            "Marking the generated site as unlisted for search engines, as "
+                            + f"the publication file of {', '.join(unlisted)} asks."
+                        )
+                    else:
+                        config["PTX_UNLISTED"] = "no"
                     if strategy == "pelican_custom":
                         if (self.site_abspath() / "site.ptx").exists():
                             customization = ET.parse(self.site_abspath() / "site.ptx")

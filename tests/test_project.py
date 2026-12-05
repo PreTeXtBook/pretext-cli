@@ -663,6 +663,35 @@ def test_deploy(tmp_path: Path) -> None:
         )
 
 
+@pytest.mark.skipif(
+    importlib.util.find_spec("pelican") is None, reason="pelican is not installed"
+)
+@pytest.mark.parametrize("unlisted", ["yes", "no", None])
+def test_stage_unlisted_site(tmp_path: Path, unlisted: str | None) -> None:
+    """The landing site Pelican generates carries a robots "meta" element
+    asking crawlers to stay away exactly when a deployed target's publication
+    file marks its HTML as unlisted, as core does for the target's own pages."""
+    prj_path = tmp_path / "unlisted"
+    shutil.copytree(EXAMPLES_DIR / "projects" / "project_refactor" / "simple", prj_path)
+    html = "<html/>" if unlisted is None else f'<html unlisted="{unlisted}"/>'
+    (prj_path / "publication" / "publication.ptx").write_text(
+        f"<publication>{html}</publication>"
+    )
+    (prj_path / "project.ptx").write_text(
+        '<project ptx-version="2"><targets>'
+        + '<target name="web" format="html" deploy="yes"/>'
+        + "</targets></project>"
+    )
+    with utils.working_directory(prj_path):
+        project = pr.Project.parse()
+        assert project.deploy_strategy() == "pelican_default"
+        # Nothing is built: staging skips the target and still makes the site.
+        project.stage_deployment()
+        index = (project.stage_abspath() / "index.html").read_text()
+    has_robots = '<meta name="robots" content="noindex, nofollow, noai, noimageai"'
+    assert (has_robots in index) == (unlisted == "yes")
+
+
 def test_deploy_path(tmp_path: Path) -> None:
     """deploy_path() links to the built file for single-file formats
     (pdf/epub) when one can be found, and to the deploy directory otherwise;
