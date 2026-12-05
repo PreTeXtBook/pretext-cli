@@ -9,6 +9,10 @@ Instructions: Add a subsection under `[Unreleased]` for additions, fixes, change
 
 ## [Unreleased]
 
+## [2.58.0] - 2026-12-05
+
+Includes updates to core through commit: [c2790c4](https://github.com/PreTeXtBook/pretext/commit/c2790c434049dee495fcd7e6fb0a96d6dbe6bf90)
+
 ### Added
 
 - Experimental: a target can build divisions of its source as web pages or SCORM packages of their own.  Add `divisions="..."` to an `html` target, listing the divisions to build, separated by spaces.  A word that is a kind of division (`chapter`, `section`, `subsection`, `subsubsection`, `worksheet`, `handout`, `exercises`, or `reading-questions`) selects every division of that kind that has an `xml:id`; any other word is the `xml:id` of one division.  Each division becomes a single page holding only that division, with no table of contents, search, or previous/next buttons.  It is numbered afresh, as if it were the whole document, and a cross-reference to something outside it shows its usual text without a link.  The target makes one output per division, named for its `xml:id`, even when only one is selected.  
