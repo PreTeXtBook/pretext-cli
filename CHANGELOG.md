@@ -9,6 +9,25 @@ Instructions: Add a subsection under `[Unreleased]` for additions, fixes, change
 
 ## [Unreleased]
 
+### Added
+
+- `html/@visibility` in the publication file chooses how search engines treat the HTML output: `public` invites them to index every page and follow its links, and `unlisted` asks them not to.  Without the attribute, pages carry no instruction for search engines.  `pretext deploy` puts the same instruction on the landing site it generates: unlisted if any deployed target is unlisted, otherwise public if any is public.  A custom site (`site/site.ptx`) can choose for itself with `<ptx-visibility>public</ptx-visibility>` or `<ptx-visibility>unlisted</ptx-visibility>`.
+- `html/resources/@css-host` (`local` or `cdn`) chooses where the theme's CSS comes from, apart from the JavaScript.  `<resources host="cdn" css-host="local"/>` builds a customizable theme into the output while the JavaScript comes from the CDN.  Without it, the CSS follows `resources/@host`.
+- An `xref` can point to a `datafile`, and its text is the file's name (in HTML, a knowl holds the file).  A `listing` can hold a `datafile` of text, which HTML displays.  Validation warns of an `xref` to a `datafile` that is hidden.
+
+### Fixed
+
+- HTML: in dark mode, the light background meant for images is no longer put on every inline SVG, such as MathJax output and Mermaid diagrams, only on images.
+- HTML: inline code in a cross-reference takes the color of the link.
+- HTML printouts: the titles of `paragraphs` are styled as such at any depth of the printout, and the headings of exercises and tasks are no longer styled as titles of `paragraphs`.
+- The publication file schema now accepts the options core supports, including LaTeX `fonts`, STACK, and the Mermaid `layout-engine`, so valid publication files no longer fail validation.
+- Journal LaTeX (experimental conversion): theorem-like blocks restart their numbers where blocks are numbered, and figures and tables share those numbers, as in other formats.
+
+### Changed
+
+- When the publication file names a `journal` that enforces its own numbering (so far, The Electronic Journal of Combinatorics), the journal's numbering replaces the publication file's `numbering` in every output format, so numbers and cross-references agree with the journal's pages.
+- Runestone: a book hosted on a Runestone server gets course and reader settings from the server, rather than from values written into each page.
+
 ## [2.58.0] - 2026-12-05
 
 Includes updates to core through commit: [c2790c4](https://github.com/PreTeXtBook/pretext/commit/c2790c434049dee495fcd7e6fb0a96d6dbe6bf90)

@@ -6,6 +6,12 @@
       <meta charset="utf-8" />
       <meta name="generator" content="Pelican" />
       <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      {# Same instruction core puts on the pages of a publication with html/@visibility #}
+      {% if PTX_VISIBILITY == "public" %}
+        <meta name="robots" content="index, follow" />
+      {% elif PTX_VISIBILITY == "unlisted" %}
+        <meta name="robots" content="noindex, nofollow" />
+      {% endif %}
       <link rel="stylesheet" type="text/css" href="{{ SITEURL }}/theme/css/style.css" />
       {% if SITESUBTITLE %}
         <meta name="description" content="{{ SITESUBTITLE }}" />
