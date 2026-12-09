@@ -877,5 +877,13 @@
     "pretext-cli.yml": "213fbb02d383cbf4cce00defc5e71018da62e4105c3e3e2771b97f9099220784",
     "pretext-deploy.yml": "757d38be58eb3b9a75951a3c6ba257abf45b135454844e049b826845d60d3cf5",
     "installPandoc.sh": "2e4acbc49e4a81e489407c30f7e328de49b4bba3d7dd89b983b10c9ce90493eb"
+  },
+  "2.59.0": {
+    "project.ptx": "e30160f787a919ae113788c3af4638d36b8d3964cc01c1c396031a012d4da4a5",
+    ".gitignore": "a7a117a28c3235b983ae9b3f8a36437aa91068b13eef2c868a61c261c6965eeb",
+    "devcontainer.json": "4ed4e0a1d4a21fe0db4a521df35a7a6c9680e0247d3c36db64488e9cfb6e8b91",
+    "pretext-cli.yml": "bee98cfe9e8d004df3673a8eef5d907e9e791fb1a2cca703ca971b9ca1000c75",
+    "pretext-deploy.yml": "be6b097d6f373e4ab6a8b250884a292ee6439f6ee2d74be3ebfd20b0fa8bdb78",
+    "installPandoc.sh": "eeb1c77710cfb8d4b97621251a3e2b0a3e50fbdfb3bd0e321a9f0ac6baa807c9"
   }
 }

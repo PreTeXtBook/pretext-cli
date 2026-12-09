@@ -9,6 +9,10 @@ Instructions: Add a subsection under `[Unreleased]` for additions, fixes, change
 
 ## [Unreleased]
 
+## [2.59.0] - 2026-12-09
+
+Includes updates to core through commit: [c293839](https://github.com/PreTeXtBook/pretext/commit/c2938399f13a00be407bec54a04848afcc93af57)
+
 ### Added
 
 - `html/@visibility` in the publication file chooses how search engines treat the HTML output: `public` invites them to index every page and follow its links, and `unlisted` asks them not to.  Without the attribute, pages carry no instruction for search engines.  `pretext deploy` puts the same instruction on the landing site it generates: unlisted if any deployed target is unlisted, otherwise public if any is public.  A custom site (`site/site.ptx`) can choose for itself with `<ptx-visibility>public</ptx-visibility>` or `<ptx-visibility>unlisted</ptx-visibility>`.
