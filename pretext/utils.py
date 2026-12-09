@@ -1295,8 +1295,9 @@ def pelican_default_settings() -> t.Dict[str, t.Any]:
     config["STATIC_PATHS"] = ["images", "static"]
     # for now, all PTX_ custom settings are strings (due to use of XML)
     config["PTX_SHOW_TARGETS"] = "yes"
-    # "yes" asks search engines and other crawlers to leave the site alone
-    config["PTX_UNLISTED"] = "no"
+    # visibility to search engines, as core's html/@visibility: "public" or
+    # "unlisted", or empty for no instruction at all
+    config["PTX_VISIBILITY"] = ""
     return config
 
 

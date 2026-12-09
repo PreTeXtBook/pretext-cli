@@ -11,7 +11,7 @@ Instructions: Add a subsection under `[Unreleased]` for additions, fixes, change
 
 ### Added
 
-- `pretext deploy` repeats core's request to search engines for an unlisted publication.  When the publication file of any deployed target sets `<html unlisted="yes">`, every page of the landing site the CLI generates carries `<meta name="robots" content="noindex, nofollow, noai, noimageai">`, just as core puts on the pages of the publication itself.  A custom site (`site/site.ptx`) can override this with `<ptx-unlisted>yes</ptx-unlisted>` or `<ptx-unlisted>no</ptx-unlisted>`.  Requires a version of core with the `unlisted` option.
+- `html/@visibility` in the publication file chooses how search engines treat the HTML output: `public` invites them to index every page and follow its links, and `unlisted` asks them not to.  Without the attribute, pages carry no instruction for search engines.  `pretext deploy` puts the same instruction on the landing site it generates: unlisted if any deployed target is unlisted, otherwise public if any is public.  A custom site (`site/site.ptx`) can choose for itself with `<ptx-visibility>public</ptx-visibility>` or `<ptx-visibility>unlisted</ptx-visibility>`.
 
 ## [2.58.0] - 2026-12-05
 

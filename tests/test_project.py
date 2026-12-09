@@ -666,30 +666,46 @@ def test_deploy(tmp_path: Path) -> None:
 @pytest.mark.skipif(
     importlib.util.find_spec("pelican") is None, reason="pelican is not installed"
 )
-@pytest.mark.parametrize("unlisted", ["yes", "no", None])
-def test_stage_unlisted_site(tmp_path: Path, unlisted: str | None) -> None:
-    """The landing site Pelican generates carries a robots "meta" element
-    asking crawlers to stay away exactly when a deployed target's publication
-    file marks its HTML as unlisted, as core does for the target's own pages."""
-    prj_path = tmp_path / "unlisted"
+@pytest.mark.parametrize(
+    "visibilities, expected",
+    [
+        ([None], None),
+        (["bogus"], None),
+        (["public"], "index, follow"),
+        (["unlisted"], "noindex, nofollow"),
+        ([None, "public"], "index, follow"),
+        (["public", "unlisted"], "noindex, nofollow"),
+    ],
+)
+def test_stage_site_visibility(
+    tmp_path: Path, visibilities: list[str | None], expected: str | None
+) -> None:
+    """The landing site Pelican generates carries the robots "meta" element
+    core puts on a publication's pages for `html/@visibility`: unlisted if any
+    deployed target is unlisted, else public if any is public, else none."""
+    prj_path = tmp_path / "visibility"
     shutil.copytree(EXAMPLES_DIR / "projects" / "project_refactor" / "simple", prj_path)
-    html = "<html/>" if unlisted is None else f'<html unlisted="{unlisted}"/>'
-    (prj_path / "publication" / "publication.ptx").write_text(
-        f"<publication>{html}</publication>"
-    )
+    targets = ""
+    for i, visibility in enumerate(visibilities):
+        html = "<html/>" if visibility is None else f'<html visibility="{visibility}"/>'
+        (prj_path / "publication" / f"pub{i}.ptx").write_text(
+            f"<publication>{html}</publication>"
+        )
+        targets += (
+            f'<target name="web{i}" format="html" deploy="yes" '
+            + f'publication="pub{i}.ptx"/>'
+        )
     (prj_path / "project.ptx").write_text(
-        '<project ptx-version="2"><targets>'
-        + '<target name="web" format="html" deploy="yes"/>'
-        + "</targets></project>"
+        f'<project ptx-version="2"><targets>{targets}</targets></project>'
     )
     with utils.working_directory(prj_path):
         project = pr.Project.parse()
         assert project.deploy_strategy() == "pelican_default"
-        # Nothing is built: staging skips the target and still makes the site.
+        # Nothing is built: staging skips the targets and still makes the site.
         project.stage_deployment()
         index = (project.stage_abspath() / "index.html").read_text()
-    has_robots = '<meta name="robots" content="noindex, nofollow, noai, noimageai"'
-    assert (has_robots in index) == (unlisted == "yes")
+    robots = re.findall(r'<meta name="robots" content="([^"]*)"', index)
+    assert robots == ([] if expected is None else [expected])
 
 
 def test_deploy_path(tmp_path: Path) -> None:

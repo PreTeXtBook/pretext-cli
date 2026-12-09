@@ -640,22 +640,25 @@ class Target(pxml.BaseXmlModel, tag="target", search_mode=SearchMode.UNORDERED):
             first("/publication/common/citation-stylesheet-language/@style"),
         )
 
-    def publication_unlisted(self) -> bool:
+    def publication_visibility(self) -> t.Optional[str]:
         """
-        Whether the publication file marks the HTML output as unlisted
-        (`/publication/html/@unlisted` is `yes`), asking search engines and
-        other crawlers to not index its pages nor follow their links.  Core
-        puts that request on every page it writes; the CLI repeats it on
+        The publisher's choice of visibility to search engines for the HTML
+        output (`/publication/html/@visibility`): `public` invites search
+        engines and other crawlers to index its pages and follow their links,
+        `unlisted` asks them to not, and None means no choice was made.  Core
+        puts that instruction on every page it writes; the CLI repeats it on
         the landing site it generates for a deployment.
         """
         try:
             publication = ET.parse(self.publication_abspath())
         except Exception:
             # a malformed publication file is reported, loudly, elsewhere
-            return False
-        values = publication.xpath("/publication/html/@unlisted")
+            return None
+        values = publication.xpath("/publication/html/@visibility")
         assert isinstance(values, t.List)
-        return bool(values) and str(values[0]).strip() == "yes"
+        value = str(values[0]).strip() if values else ""
+        # core ignores any other value, so the CLI does too
+        return value if value in ("public", "unlisted") else None
 
     def journal_csl_style(self, journal: str) -> t.Optional[str]:
         """
@@ -2650,21 +2653,27 @@ class Project(pxml.BaseXmlModel, tag="project", search_mode=SearchMode.UNORDERED
                     ]
                     # The landing page links to every deployed target, so if
                     # any of them is unlisted, the landing page is too: it
-                    # would otherwise lead crawlers straight to it.  A custom
-                    # site may still say otherwise with `ptx-unlisted`.
-                    unlisted = [
-                        tgt.name
+                    # would otherwise lead crawlers straight to it.  Otherwise
+                    # it is public if any target says so, and makes no choice
+                    # if none does.  A custom site may still say otherwise
+                    # with `ptx-visibility`.
+                    visibility = {
+                        tgt.name: tgt.publication_visibility()
                         for tgt in self.deploy_targets()
-                        if tgt.publication_unlisted()
+                    }
+                    unlisted = [
+                        name for name, vis in visibility.items() if vis == "unlisted"
                     ]
                     if unlisted:
-                        config["PTX_UNLISTED"] = "yes"
+                        config["PTX_VISIBILITY"] = "unlisted"
                         log.info(
                             "Marking the generated site as unlisted for search engines, as "
                             + f"the publication file of {', '.join(unlisted)} asks."
                         )
+                    elif "public" in visibility.values():
+                        config["PTX_VISIBILITY"] = "public"
                     else:
-                        config["PTX_UNLISTED"] = "no"
+                        config["PTX_VISIBILITY"] = ""
                     if strategy == "pelican_custom":
                         if (self.site_abspath() / "site.ptx").exists():
                             customization = ET.parse(self.site_abspath() / "site.ptx")
