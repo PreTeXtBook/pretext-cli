@@ -1661,7 +1661,7 @@ text = [
 
 [[package]]
 name = "pretext"
-version = "2.58.1"
+version = "2.59.1"
 source = { editable = "." }
 dependencies = [
     { name = "citeproc-py" },
