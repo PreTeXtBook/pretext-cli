@@ -5,7 +5,11 @@
       <personname>Author X. Lastname</personname>
     </author>
   </bibinfo>
-  
+
+  <titlepage>
+    <titlepage-items/>
+  </titlepage>
+
   <abstract>
     <p>
       This is the abstract.

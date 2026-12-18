@@ -55,16 +55,20 @@
 
     <chapter xml:id="handouts">
       <title>Handouts</title>
-      <!-- Include handouts -->
-      <!--<xi:include href="./handouts/handout-filename.ptx"/>-->
+
+      <!-- Remove the example and replace with your own handouts -->
+      <xi:include href="./handouts/handout-template.ptx"/>
+
+      <!-- Add more xi:include files here to include them in the main course -->
     </chapter>
 
     <chapter xml:id="homework">
       <title>Homework</title>
 
-      <!-- Include homework files -->
-      <!--<xi:include href="./homework/homework01.ptx"/>-->
+      <!-- Remove the example and replace with your own homework -->
+      <xi:include href="./homework/homework-01.ptx"/>
 
+      <!-- Add more xi:include files here to include them in the main course -->
     </chapter>
 
     <!-- Include additional chapters for other categories -->

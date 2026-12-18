@@ -2,7 +2,7 @@
 <figure xml:id="fig-asymptote" xmlns:xi="http://www.w3.org/2001/XInclude">
   <caption>Canada</caption>
   <image xml:id="cflag" archive="asy">
-    <description>Image of a Canadian flag</description>
+    <shortdescription>Image of a Canadian flag</shortdescription>
     <asymptote><xi:include href="images/cflag.asy" parse="text"/></asymptote>
   </image>
 </figure>

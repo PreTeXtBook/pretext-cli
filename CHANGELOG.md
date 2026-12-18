@@ -9,6 +9,11 @@ Instructions: Add a subsection under `[Unreleased]` for additions, fixes, change
 
 ## [Unreleased]
 
+
+### Fixed
+
+- The `article`, `course`, `demo`, and `slideshow` templates of `pretext new` are valid again.  They had fallen behind the schema: front matter without a `titlepage`, image descriptions as bare text, a `listing` with a `caption`, a `program` with a `title`, chapters with no content, and images with no description.
+
 ### Added
 
 - `pretext validate --fail-on` (`error`, `warning`, or `advice`) names the least severe message that makes validation fail.  A schema violation is an error; the validation-plus stylesheet states the severity of each of its own messages.
@@ -16,6 +21,7 @@ Instructions: Add a subsection under `[Unreleased]` for additions, fixes, change
 ### Changed
 
 - `pretext validate` now fails (exit code 1) on errors and warnings only.  Advice, such as a note that an image's `shortdescription` is longer than some screen readers will read, is still in the report but no longer fails validation; use `--fail-on advice` for the earlier behavior.
+
 
 ## [2.59.0] - 2026-12-09
 

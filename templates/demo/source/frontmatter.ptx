@@ -4,16 +4,13 @@
 <!-- works.                                                        -->
 
 <frontmatter xmlns:xi="http://www.w3.org/2001/XInclude" xml:id="frontmatter">
-  <titlepage>
+  <bibinfo>
     <author>
       <personname>Me</personname>
       <department>My department</department>
       <institution>My school</institution>
     </author>
     <date><today/></date>
-  </titlepage>
-
-  <colophon>
 
     <website>
       <url href="https://pretextbook.org">My Website</url>
@@ -36,7 +33,14 @@
           CreativeCommons.org</url>
       </shortlicense>
     </copyright>
+  </bibinfo>
 
+  <titlepage>
+    <titlepage-items/>
+  </titlepage>
+
+  <colophon>
+    <colophon-items/>
   </colophon>
 
   <dedication>

@@ -231,17 +231,15 @@ along with PreTeXt.  If not, see <http://www.gnu.org/licenses/>.
                 <title>Code</title>
 
                 <p>Here is an inline bit of code with surrounding text. <c>print("hello world")</c>. Here is a more text. And some more. And yet more. And a full program... with Prism support.</p>
-                <program language="python" line-numbers="yes">
+                <listing>
                     <title>A simple program</title>
-                    <code>
-                        def f(x):
-                            return x**2
+                    <program language="python" line-numbers="yes">
+                        <code>
+                            def f(x):
+                                return x**2
                         
-                        # many intentional blank lines below...
-                        # you may to zoom out, but at some point better to scroll a long listing
-                        
-                        
-                        
+                            # many intentional blank lines below...
+                            # you may to zoom out, but at some point better to scroll a long listing
                         
                         
                         
@@ -249,9 +247,13 @@ along with PreTeXt.  If not, see <http://www.gnu.org/licenses/>.
                         
                         
                         
-                        print(f(3))
-                    </code>
-                </program>
+                        
+                        
+                        
+                            print(f(3))
+                        </code>
+                    </program>
+                </listing>
             </slide>
 
         </section>
@@ -398,7 +400,9 @@ along with PreTeXt.  If not, see <http://www.gnu.org/licenses/>.
                     and originated at <c>www.texample.net</c>.
                 </p>
 
-                <image source="images/complete-graph" width="65%"/>
+                <image source="images/complete-graph" width="65%">
+                    <shortdescription>Sixteen dots arranged in a circle, with a straight line joining every pair of dots.</shortdescription>
+                </image>
                 <p>
                     You will want to ensure your image has an <attr>width</attr> if you want it to fit correctly in your slide.
                 </p>
@@ -428,7 +432,7 @@ along with PreTeXt.  If not, see <http://www.gnu.org/licenses/>.
                         <!-- <figure xml:id="fig-tikz-cone"> -->
                             <!-- <caption>The cone from <url href="http://www.frontiernet.net/~eugene.ressler/" visual="www.frontiernet.net/~eugene.ressler/">Sketch</url> used in the Sample Article</caption> -->
                             <image>
-                                <shortdescription></shortdescription>
+                                <shortdescription>A truncated cone on three coordinate axes, with its two radii and its height labeled.</shortdescription>
                                 <latex-image label="img-tikz">
                                     \begin{tikzpicture}[join=round]
                                     \tikzstyle{conefill} = [fill=blue!20,fill opacity=0.8]
@@ -511,7 +515,7 @@ along with PreTeXt.  If not, see <http://www.gnu.org/licenses/>.
                         <!-- <figure xml:id="asy-cone"> -->
                             <!-- <caption>A 3D cone from the <url href="https://asymptote.sourceforge.io/" visual="asymptote.sourceforge.io/">Asymptote website</url>, which also appears in the Sample Article</caption> -->
                             <image>
-                                <shortdescription></shortdescription>
+                                <shortdescription>A cone standing on its point, partly filled, with a thin horizontal slice marked by its height and radius.</shortdescription>
 
                                 <asymptote label="img-asymptote">
                                     import solids;
@@ -573,6 +577,7 @@ along with PreTeXt.  If not, see <http://www.gnu.org/licenses/>.
                 <figure>
                     <caption>An annotated <prefigure/> diagram that can be explored with a screenreader</caption>
                     <image width="50%">
+                        <shortdescription>A network with six nodes and nine edges; four of the edges are dashed.</shortdescription>
                         <prefigure xmlns="https://prefigure.org"
                                    label="annotated-prefigure-network">
 
