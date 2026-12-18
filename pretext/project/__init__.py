@@ -1347,6 +1347,7 @@ class Target(pxml.BaseXmlModel, tag="target", search_mode=SearchMode.UNORDERED):
                     extra_xsl=custom_xsl,
                     out_file=out_file,
                     dest_dir=self.output_dir_abspath().as_posix(),
+                    ext_rs_methods=utils.rs_methods,
                 )
             elif self.format == Format.BEAMER:
                 if self.latex_source:

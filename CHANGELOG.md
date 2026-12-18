@@ -20,6 +20,7 @@ Instructions: Add a subsection under `[Unreleased]` for additions, fixes, change
 
 ### Changed
 
+- Slideshows color programs with Runestone's code highlighter, as HTML output does, in place of Prism.  A slideshow build now places Runestone Services, as an HTML build does.
 - `pretext validate` now fails (exit code 1) on errors and warnings only.  Advice, such as a note that an image's `shortdescription` is longer than some screen readers will read, is still in the report but no longer fails validation; use `--fail-on advice` for the earlier behavior.
 
 
