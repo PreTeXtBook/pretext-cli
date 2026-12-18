@@ -467,10 +467,11 @@ def test_validate_source_counts_experimental_apart(
         monkeypatch.setattr(pr.core, "validate", _fake_validate)
         result = project.get_target().validate_source()
         assert result is not None
-        message_count, experimental_count, _ = result
-        # The two real messages count; the experimental construct and the
-        # preamble's description of the "check:" field do not.
-        assert (message_count, experimental_count) == (2, 1)
+        # The two real messages count, each at its own severity; the
+        # experimental construct and the preamble's description of the
+        # "check:" field do not.
+        assert result.counts == {"error": 1, "warning": 1, "advice": 0}
+        assert result.experimental == 1
 
 
 def test_validate_source_passes_report_form_to_core(
@@ -502,7 +503,7 @@ def test_validate_source_passes_report_form_to_core(
     assert handed_to_core["method"] == "server"
     assert handed_to_core["report_form"] == "terse"
     assert result is not None
-    assert result[:2] == (1, 1)
+    assert (result.message_count, result.experimental) == (1, 1)
 
 
 def test_executables_deprecated_and_unknown() -> None:

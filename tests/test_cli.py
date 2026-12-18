@@ -35,7 +35,7 @@ from contextlib import contextmanager
 import requests
 import pretext
 from pretext import constants, resources, server, utils
-from typing import cast, Generator, List
+from typing import cast, Dict, Generator, List
 import pytest
 from pytest_console_scripts import ScriptRunner
 
@@ -929,6 +929,51 @@ def test_validate_terse_report_form_is_machine_readable(
         fields = line.split("\t")
         assert len(fields) == 5
         assert fields[0] == "main.ptx"
+
+
+@pytest.mark.parametrize(
+    "counts, options, exit_code",
+    [
+        # By default a warning fails validation, and advice alone does not.
+        ({"error": 0, "warning": 1, "advice": 0}, [], 1),
+        ({"error": 0, "warning": 0, "advice": 3}, [], 0),
+        ({"error": 1, "warning": 0, "advice": 0}, [], 1),
+        # The threshold moves in either direction.
+        ({"error": 0, "warning": 0, "advice": 3}, ["--fail-on", "advice"], 1),
+        ({"error": 0, "warning": 2, "advice": 3}, ["--fail-on", "error"], 0),
+        ({"error": 1, "warning": 2, "advice": 3}, ["--fail-on", "error"], 1),
+    ],
+)
+def test_validate_fail_on_sets_the_exit_code(
+    counts: Dict[str, int],
+    options: List[str],
+    exit_code: int,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    script_runner: ScriptRunner,
+) -> None:
+    """`--fail-on` names the least severe message that makes `pretext validate`
+    exit 1; anything milder is reported without failing."""
+    from click.testing import CliRunner
+    from pretext import cli
+    from pretext import utils as putils
+    from pretext.project import Target
+    from pretext.validation import ValidationResult
+
+    project = _make_project(tmp_path, script_runner)
+    monkeypatch.chdir(project)
+    monkeypatch.setattr(putils, "check_for_updates", lambda *a, **k: None)
+    report = project / "logs" / "main-validation.txt"
+    monkeypatch.setattr(
+        Target,
+        "validate_source",
+        lambda self, **kwargs: ValidationResult(counts, 0, report),
+    )
+    # Errors logged by an earlier case would otherwise fail this one; see
+    # `test_validate_engine_salve_end_to_end`.
+    cli.error_flush_handler.buffer.clear()
+    result = CliRunner().invoke(cli.main, ["validate"] + options)
+    assert result.exit_code == exit_code
 
 
 # ---------------------------------------------------------------------------
