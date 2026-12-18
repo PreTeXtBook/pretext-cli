@@ -18,6 +18,7 @@ Instructions: Add a subsection under `[Unreleased]` for additions, fixes, change
 - HTML builds use the release of Runestone Services bundled with the CLI, instead of downloading the latest one.  A new release of Runestone Services can no longer break the builds of an existing version of the CLI; its fixes arrive with the next version of the CLI, or with `--latest-runestone`.
 - `pretext support` reports the bundled version of Runestone Services.
 - Images from `latex-image` are cropped with version 2 of pdfCropMargins, and PyPDF2, which is no longer maintained, is no longer installed.
+- Slideshows color programs with Runestone's code highlighter, as HTML output does, in place of Prism.  A slideshow build now places Runestone Services, as an HTML build does.
 
 ### Fixed
 
@@ -25,6 +26,8 @@ Instructions: Add a subsection under `[Unreleased]` for additions, fixes, change
 - `pretext validate` no longer reports results from a previous run when core cannot produce a new validation report.
 - `pretext deploy` no longer puts a GitHub access token in the messages and links it prints, or in its request to GitHub for the repository's name.  This happened when the token was stored in the URL of the git remote, as it is when `pretext deploy` sets up the remote.
 - `pretext deploy` sets up the remote correctly when the pasted URL of the repository ends with a slash.  If an earlier attempt left an incorrect remote, run `git remote remove origin` and deploy again.
+
+
 
 ## [2.60.0] - 2026-12-25
 
