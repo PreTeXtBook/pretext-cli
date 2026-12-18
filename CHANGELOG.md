@@ -9,6 +9,14 @@ Instructions: Add a subsection under `[Unreleased]` for additions, fixes, change
 
 ## [Unreleased]
 
+### Added
+
+- `pretext validate --fail-on` (`error`, `warning`, or `advice`) names the least severe message that makes validation fail.  A schema violation is an error; the validation-plus stylesheet states the severity of each of its own messages.
+
+### Changed
+
+- `pretext validate` now fails (exit code 1) on errors and warnings only.  Advice, such as a note that an image's `shortdescription` is longer than some screen readers will read, is still in the report but no longer fails validation; use `--fail-on advice` for the earlier behavior.
+
 ## [2.59.0] - 2026-12-09
 
 Includes updates to core through commit: [c293839](https://github.com/PreTeXtBook/pretext/commit/c2938399f13a00be407bec54a04848afcc93af57)

@@ -34,6 +34,7 @@ from . import generate
 from .. import constants
 from .. import core
 from .. import utils
+from .. import validation
 from .. import types as pt  # PreTeXt types
 from .. import resources
 from .. import VERSION
@@ -1050,7 +1051,7 @@ class Target(pxml.BaseXmlModel, tag="target", search_mode=SearchMode.UNORDERED):
         dest_dir: t.Optional[Path] = None,
         engine: str = "jing",
         report_form: str = "full",
-    ) -> t.Optional[t.Tuple[int, int, Path]]:
+    ) -> t.Optional[validation.ValidationResult]:
         """
         Validate the source with core's `validate`, which consolidates the RELAX-NG
         messages from jing with those of the "validation-plus" stylesheet into one
@@ -1073,9 +1074,9 @@ class Target(pxml.BaseXmlModel, tag="target", search_mode=SearchMode.UNORDERED):
         extension, run through a jing-compatible shim). The engine is irrelevant
         to `method="server"`, which validates remotely.
 
-        Returns the number of problems found, the number of experimental constructs
-        surveyed, and the path of the report; or `None` if validation could not be
-        performed at all.
+        Returns the number of problems found at each severity, the number of
+        experimental constructs surveyed, and the path of the report; or `None` if
+        validation could not be performed at all.
         """
         if dest_dir is None:
             dest_dir = self._project.logs_abspath()
@@ -1114,35 +1115,11 @@ class Target(pxml.BaseXmlModel, tag="target", search_mode=SearchMode.UNORDERED):
             # core returns without a report when it cannot reach a validation server.
             return None
         lines = report.read_text(encoding="utf-8").splitlines()
-        # Every message names the check that raised it, so the checks are the
-        # messages. The survey of experimental constructs shares the report with
-        # the problems, under the check "experimental", and is counted apart:
-        # using an experimental construct is not a validation failure.
-        checks: t.List[str] = []
-        if report_form == "terse":
-            # One message per line, and nothing else in the file: five
-            # tab-separated fields, of which the fourth is the check. A message
-            # core could not locate is passed through whole, so a line without
-            # those fields is still a problem to report.
-            for line in lines:
-                if not line.strip():
-                    continue
-                fields = line.split("\t")
-                checks.append(fields[3] if len(fields) > 3 else "schema")
-        else:
-            # The report opens with a preamble that describes a message's fields
-            # (including "check:"), so counting starts at the first section
-            # banner to avoid mistaking that description for a message.
-            banner = "=" * 70
-            first_section = lines.index(banner) if banner in lines else 0
-            prefix = "    check: "
-            checks = [
-                line[len(prefix) :].strip()
-                for line in lines[first_section:]
-                if line.startswith(prefix)
-            ]
-        experimental = checks.count("experimental")
-        return len(checks) - experimental, experimental, report
+        # Every message names the check that raised it. The survey of
+        # experimental constructs shares the report with the problems, under
+        # the check "experimental", and is counted apart: using an experimental
+        # construct is not a validation failure.
+        return validation.count_messages(lines, report_form, report)
 
     def build(
         self,
