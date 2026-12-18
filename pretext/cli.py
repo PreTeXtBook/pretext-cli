@@ -23,6 +23,7 @@ from . import (
     constants,
     logger,
     server,
+    validation,
     VERSION,
     CORE_COMMIT,
 )
@@ -761,6 +762,17 @@ def build(
     "same problems but words them differently, so reports are not comparable "
     "line for line. Ignored by `--method server`.",
 )
+@click.option(
+    "--fail-on",
+    type=click.Choice(list(reversed(validation.SEVERITIES))),
+    default="warning",
+    show_default=True,
+    help="The least severe kind of message that makes validation fail (exit "
+    'code 1). A schema violation is an "error"; the validation-plus '
+    'stylesheet states whether each of its messages is an "error", a '
+    '"warning", or "advice". Messages below the threshold are still in the '
+    "report.",
+)
 @click.pass_context
 @nice_errors
 def validate(
@@ -769,6 +781,7 @@ def validate(
     method: str,
     report_form: str,
     engine: str,
+    fail_on: str,
 ) -> None:
     """
     Validate the source of TARGET against the PreTeXt RelaxNG schema.
@@ -779,8 +792,8 @@ def validate(
     it came from. An experimental construct is not an error, so it does not
     make validation fail; it is markup whose form may change without a
     deprecation cycle. Without TARGET, the first target in project.ptx is used.
-    Exit codes: 0 = valid, 1 = invalid, 2 = validation could not be performed
-    (no validator available).
+    Exit codes: 0 = no message as severe as `--fail-on`, 1 = at least one,
+    2 = validation could not be performed (no validator available).
     """
     project = ctx.obj["project"]
     target = project.get_target(target_name)
@@ -815,19 +828,34 @@ def validate(
         )
         raise SystemExit(2)
 
-    message_count, experimental_count, report = result
-    if experimental_count:
+    if result.experimental:
         log.info(
-            f"Experimental constructs are in use at {experimental_count} "
+            f"Experimental constructs are in use at {result.experimental} "
             "locations; the report surveys them. They are not errors, but "
             "their markup may change without a deprecation cycle."
         )
-    if message_count == 0:
+    if result.message_count == 0:
         log.info("PreTeXt source passed validation with no messages.")
-        log.info(f"Report: {report}")
+        log.info(f"Report: {result.report}")
         return
-    log.error(f"PreTeXt source did NOT pass validation ({message_count} messages).")
-    log.error(f"See {report} for the full report.")
+    # "advice" has no plural: 1 error, 2 warnings, 3 advice.
+    tally = ", ".join(
+        f"{count} {severity}" + ("s" if count != 1 and severity != "advice" else "")
+        for severity in reversed(validation.SEVERITIES)
+        if (count := result.counts[severity])
+    )
+    if result.failures(fail_on) == 0:
+        log.info(
+            f"PreTeXt source passed validation ({tally}; only messages of "
+            f'severity "{fail_on}" or worse make it fail).'
+        )
+        log.info(f"Report: {result.report}")
+        return
+    log.error(
+        f"PreTeXt source did NOT pass validation ({tally}; messages of "
+        f'severity "{fail_on}" or worse make it fail).'
+    )
+    log.error(f"See {result.report} for the full report.")
     raise SystemExit(1)
 
 
