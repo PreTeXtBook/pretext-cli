@@ -9,6 +9,10 @@ Instructions: Add a subsection under `[Unreleased]` for additions, fixes, change
 
 ## [Unreleased]
 
+### Fixed
+
+- The `article`, `course`, `demo`, and `slideshow` templates of `pretext new` are valid again.  They had fallen behind the schema: front matter without a `titlepage`, image descriptions as bare text, a `listing` with a `caption`, a `program` with a `title`, chapters with no content, and images with no description.
+
 ## [2.59.0] - 2026-12-09
 
 Includes updates to core through commit: [c293839](https://github.com/PreTeXtBook/pretext/commit/c2938399f13a00be407bec54a04848afcc93af57)

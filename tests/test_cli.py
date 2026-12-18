@@ -824,6 +824,20 @@ def test_validate_experimental_constructs_do_not_fail(
     assert "experimental constructs" in report
 
 
+@pytest.mark.skipif(not _validator_available(), reason="jing is not available")
+@pytest.mark.parametrize("template", constants.NEW_TEMPLATES)
+def test_validate_new_project_from_each_template(
+    template: str, tmp_path: Path, script_runner: ScriptRunner
+) -> None:
+    """A project is valid as `pretext new` makes it, whichever template it
+    comes from, so an author's first `pretext validate` reports only their own
+    mistakes. A template that falls behind the schema fails here."""
+    assert script_runner.run([PTX_CMD, "new", template], cwd=tmp_path).success
+    project = tmp_path / "new-pretext-project"
+    ret = script_runner.run([PTX_CMD, "validate"], cwd=project)
+    assert ret.returncode == 0
+
+
 def test_validate_could_not_validate_exits_2(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, script_runner: ScriptRunner
 ) -> None:

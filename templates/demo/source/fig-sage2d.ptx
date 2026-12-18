@@ -2,7 +2,7 @@
 <figure xml:id="fig-sage2d" xmlns:xi="http://www.w3.org/2001/XInclude">
   <caption>The parabola <m>y=x^2</m> made by SageMath</caption>
   <image xml:id="sageplot-example-diagram" width="50%">
-    <description>A parabola</description>
+    <shortdescription>A parabola</shortdescription>
     <sageplot><xi:include href="images/sageplot2d.sage" parse="text"/></sageplot>
   </image>
 </figure>

@@ -69,9 +69,9 @@ Drag the sliders to change the pattern, and drag any of the four red corners to 
     <title>Codelens
       Example</title>
 		<listing xml:id="sieve-python">
-      <caption>Finding primes</caption>
+      <title>Finding primes</title>
 			<program xml:id="sieve-codelens-python" interactive="codelens" language="python">
-        <input><![CDATA[
+        <code><![CDATA[
 def SieveOfEratosthenes(n):
     # array of type boolean with True values in it
     prime = [True for i in range(n + 1)]
@@ -94,7 +94,7 @@ if __name__=='__main__':
     n = 20
     print ("The prime numbers smaller than or equal to", n,"is")
     SieveOfEratosthenes(n)
-      ]]></input>
+      ]]></code>
 			</program>
 		</listing>
 	</section>
