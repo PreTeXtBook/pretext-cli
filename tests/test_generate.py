@@ -393,8 +393,8 @@ def test_interrupted_cache_copy_regenerates_on_next_build(tmp_path: Path) -> Non
 
 
 # ---------------------------------------------------------------------------
-# WeBWorK: a cache entry is a directory holding the representations file and
-# the problem's images.
+# WeBWorK: a cache entry is a directory holding the representations file (in
+# representations/) and the problem's images (in images/).
 
 
 def _write_representations(reps_file: Path, failure: t.Optional[str] = None) -> None:
@@ -409,7 +409,7 @@ def _fake_webwork_conversion(
 ) -> t.List[str]:
     """Simulates core: writes the representations file and one image, returning both."""
     problem_id = Path(problem_file).stem
-    reps_file = Path(dest_dir) / f"{problem_id}.xml"
+    reps_file = Path(dest_dir) / "representations" / f"{problem_id}.xml"
     image_file = Path(dest_dir) / "images" / f"{problem_id}-image-1.png"
     image_file.parent.mkdir(exist_ok=True)
     _write_representations(reps_file)
@@ -424,6 +424,7 @@ def _webwork_dirs(tmp_path: Path) -> t.Tuple[Path, Path, Path]:
     problem_file.write_text("<ww-extraction><problem id='ex-graph'/></ww-extraction>")
     dest_dir = tmp_path / "generated" / "webwork"
     (dest_dir / "images").mkdir(parents=True)
+    (dest_dir / "representations").mkdir()
     cache_dir = tmp_path / "cache"
     (cache_dir / "webwork").mkdir(parents=True)
     return problem_file, dest_dir, cache_dir
@@ -453,7 +454,7 @@ def test_individual_webwork_caches_every_written_file(tmp_path: Path) -> None:
             str(problem_file), str(dest_dir), False, {}, cache_dir
         )
     cache_entry = cache_dir / "webwork" / generate.hash_asset_file(problem_file)
-    assert (cache_entry / "ex-graph.xml").exists()
+    assert (cache_entry / "representations" / "ex-graph.xml").exists()
     assert (cache_entry / "images" / "ex-graph-image-1.png").exists()
 
 
@@ -476,7 +477,7 @@ def test_individual_webwork_uses_cache_without_calling_core(tmp_path: Path) -> N
             str(problem_file), str(dest_dir), False, {}, cache_dir
         )
         conversion.assert_not_called()
-    assert (dest_dir / "ex-graph.xml").exists()
+    assert (dest_dir / "representations" / "ex-graph.xml").exists()
     assert (dest_dir / "images" / "ex-graph-image-1.png").read_bytes() == b"png"
 
 
@@ -484,8 +485,8 @@ def test_individual_webwork_skip_cache_regenerates(tmp_path: Path) -> None:
     """With skip_cache, core is called even though a cache entry exists, and the entry is replaced."""
     problem_file, dest_dir, cache_dir = _webwork_dirs(tmp_path)
     cache_entry = cache_dir / "webwork" / generate.hash_asset_file(problem_file)
-    cache_entry.mkdir()
-    (cache_entry / "ex-graph.xml").write_text("stale")
+    (cache_entry / "representations").mkdir(parents=True)
+    (cache_entry / "representations" / "ex-graph.xml").write_text("stale")
     (cache_entry / "images").mkdir()
     (cache_entry / "images" / "ex-graph-image-2.png").write_bytes(b"old")
     with patch(
@@ -496,9 +497,31 @@ def test_individual_webwork_skip_cache_regenerates(tmp_path: Path) -> None:
             str(problem_file), str(dest_dir), False, {}, cache_dir, skip_cache=True
         )
         conversion.assert_called_once()
-    assert (cache_entry / "ex-graph.xml").read_text() != "stale"
+    assert (cache_entry / "representations" / "ex-graph.xml").read_text() != "stale"
     assert not (cache_entry / "images" / "ex-graph-image-2.png").exists()
     assert (cache_entry / "images" / "ex-graph-image-1.png").exists()
+
+
+def test_individual_webwork_rebuilds_an_old_layout_entry(tmp_path: Path) -> None:
+    """An entry with its representations file at the top, from before core used representations/, is not restored, even though its hash and stamp still match."""
+    problem_file, dest_dir, cache_dir = _webwork_dirs(tmp_path)
+    cache_entry = cache_dir / "webwork" / generate.hash_asset_file(problem_file)
+    cache_entry.mkdir()
+    (cache_entry / "ex-graph.xml").write_text("old layout")
+    (cache_entry / generate.WEBWORK_STAMP_FILENAME).write_text(
+        generate.webwork_renderer_stamp({})
+    )
+    with patch(
+        "pretext.project.generate.core.individual_webwork_conversion",
+        side_effect=_fake_webwork_conversion,
+    ) as conversion:
+        generate.individual_webwork(
+            str(problem_file), str(dest_dir), False, {}, cache_dir
+        )
+        conversion.assert_called_once()
+    assert not (dest_dir / "ex-graph.xml").exists()
+    assert not (cache_entry / "ex-graph.xml").exists()
+    assert (cache_entry / "representations" / "ex-graph.xml").exists()
 
 
 def test_individual_webwork_does_not_cache_failures(tmp_path: Path) -> None:
@@ -511,7 +534,9 @@ def test_individual_webwork_does_not_cache_failures(tmp_path: Path) -> None:
         abort_early: bool,
         renderer: t.Dict[str, t.Any],
     ) -> t.List[str]:
-        reps_file = Path(dest_dir) / f"{Path(problem_file).stem}.xml"
+        reps_file = (
+            Path(dest_dir) / "representations" / f"{Path(problem_file).stem}.xml"
+        )
         _write_representations(reps_file, failure="compile")
         return [str(reps_file)]
 
@@ -522,7 +547,7 @@ def test_individual_webwork_does_not_cache_failures(tmp_path: Path) -> None:
         generate.individual_webwork(
             str(problem_file), str(dest_dir), False, {}, cache_dir
         )
-    assert (dest_dir / "ex-graph.xml").exists()
+    assert (dest_dir / "representations" / "ex-graph.xml").exists()
     assert not list((cache_dir / "webwork").iterdir())
 
 
@@ -585,7 +610,7 @@ def test_interrupted_webwork_cache_copy_regenerates_on_next_build(
         )
         assert conversion.call_count == 2
     cache_entry = cache_dir / "webwork" / generate.hash_asset_file(problem_file)
-    assert (cache_entry / "ex-graph.xml").exists()
+    assert (cache_entry / "representations" / "ex-graph.xml").exists()
     assert (cache_entry / "images" / "ex-graph-image-1.png").exists()
 
 
@@ -670,7 +695,7 @@ def test_individual_webwork_stamp_stays_in_cache(tmp_path: Path) -> None:
     cache_entry = cache_dir / "webwork" / generate.hash_asset_file(problem_file)
     assert (cache_entry / generate.WEBWORK_STAMP_FILENAME).exists()
     assert not (dest_dir / generate.WEBWORK_STAMP_FILENAME).exists()
-    assert (dest_dir / "ex-graph.xml").exists()
+    assert (dest_dir / "representations" / "ex-graph.xml").exists()
 
 
 def test_prune_cache_keeps_the_stamp_of_a_live_webwork_entry(tmp_path: Path) -> None:

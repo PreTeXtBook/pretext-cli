@@ -20,6 +20,7 @@ Instructions: Add a subsection under `[Unreleased]` for additions, fixes, change
 
 ### Changed
 
+- WeBWorK representation files now live in `webwork/representations/` inside the generated directory, following core.  They are regenerated automatically at the next build.  Problem (`.pg`) files have new names, so upload them again if you copied them to a WeBWorK server.  The old `.xml` files directly in `webwork/` are no longer used and can be deleted.
 - `pretext validate` now fails (exit code 1) on errors and warnings only.  Advice, such as a note that an image's `shortdescription` is longer than some screen readers will read, is still in the report but no longer fails validation; use `--fail-on advice` for the earlier behavior.
 
 
