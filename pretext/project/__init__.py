@@ -957,7 +957,8 @@ class Target(pxml.BaseXmlModel, tag="target", search_mode=SearchMode.UNORDERED):
             for id in webwork_assembly_ids:
                 assert isinstance(id, str)
                 filename = id + ".xml"
-                if not (self.generated_dir_abspath() / "webwork" / filename).exists():
+                reps_dir = self.generated_dir_abspath() / "webwork" / "representations"
+                if not (reps_dir / filename).exists():
                     log.debug(
                         f'At least one WeBWorK representation file (for webwork problem with id "{id}") does not exist, generating'
                     )

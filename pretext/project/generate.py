@@ -231,7 +231,7 @@ def individual_webwork(
     """
     Checks whether cached representations of the WeBWorK problem exist.  If they do, copies them (the representations file and any images) into the dest_dir and returns.  If they do not, calls the core.individual_webwork_conversion function to build them and then copies the files it wrote to the cache_dir.
     - problem_file is the file core extracts for one problem, named <id>.xml; its hash names the cache entry.
-    - A cache entry is a directory, since a problem's output is a representations file plus any number of images.  It mirrors the layout of dest_dir: <id>.xml at the top, images in images/.
+    - A cache entry is a directory, since a problem's output is a representations file plus any number of images.  It mirrors the layout of dest_dir: representations/<id>.xml, and images in images/.  An entry from before core used representations/ has <id>.xml at its top, so it is not a match and gets rebuilt.
     - Representations that record a failure to render (static/@failure) are not cached, so that the next generation asks the server again.
     - The problem file does not hold everything the representations depend on, so each entry also records a stamp (see webwork_renderer_stamp); an entry with a different stamp is rebuilt.
     """
@@ -240,7 +240,8 @@ def individual_webwork(
     problem_id = asset_file.stem
     output_dir = Path(dest_dir).resolve()
     cache_entry = cache_dir / "webwork" / hash_asset_file(asset_file)
-    cached_reps_file = cache_entry / f"{problem_id}.xml"
+    reps_path = Path("representations") / f"{problem_id}.xml"
+    cached_reps_file = cache_entry / reps_path
     stamp_file = cache_entry / WEBWORK_STAMP_FILENAME
     stamp = webwork_renderer_stamp(renderer)
     if cached_reps_file.exists() and not skip_cache:
@@ -262,7 +263,7 @@ def individual_webwork(
     written_files: t.List[str] = core.individual_webwork_conversion(
         problem_file, dest_dir, abort_early, renderer
     )
-    reps_file = output_dir / f"{problem_id}.xml"
+    reps_file = output_dir / reps_path
     if not reps_file.exists():
         msg = f"Failed to generate representations of WeBWorK problem {problem_id}."
         log.error(msg)

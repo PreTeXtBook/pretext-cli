@@ -745,7 +745,11 @@ def test_build_webwork_and_dynamic_fillin(
     assert result.success
 
     assert (
-        project_path / "generated-assets" / "webwork" / "exercise-webwork.xml"
+        project_path
+        / "generated-assets"
+        / "webwork"
+        / "representations"
+        / "exercise-webwork.xml"
     ).exists()
 
     subs_file = (
