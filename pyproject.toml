@@ -52,11 +52,11 @@ pretext = "pretext.cli:main"
 
 [project.optional-dependencies]
 homepage = ["pelican[markdown]>=4.10,<5"]
-prefigure = ["prefig[text]>=0.7.4,<0.8"]
+prefigure = ["prefig[text]>=0.8.1,<0.9"]
 citations = ["citeproc-py-styles>=0.1,<0.2"]
 all = [
     "pelican[markdown]>=4.10,<5",
-    "prefig[text]>=0.7.4,<0.8",
+    "prefig[text]>=0.8.1,<0.9",
     "citeproc-py-styles>=0.1,<0.2",
 ]
 

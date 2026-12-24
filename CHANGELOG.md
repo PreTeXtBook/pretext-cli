@@ -13,14 +13,31 @@ Instructions: Add a subsection under `[Unreleased]` for additions, fixes, change
 ### Fixed
 
 - The `article`, `course`, `demo`, and `slideshow` templates of `pretext new` are valid again.  They had fallen behind the schema: front matter without a `titlepage`, image descriptions as bare text, a `listing` with a `caption`, a `program` with a `title`, chapters with no content, and images with no description.
+- EPUB: many accessibility improvements.  Images carry their alternative text; the package holds accessibility metadata; notes, contents, and landmarks have the roles and names that reading systems expect; headings are ranked consistently; wide listings and tables can be reached by keyboard; and inline code wraps at the end of a line.
+- HTML and EPUB: each page declares the language of its content, and so does a passage with its own `@xml:lang`, even for a language that PreTeXt has no localization for.
+- HTML: a Mermaid diagram gets a proper text alternative.
+- PDF via XSL-FO: the preview image of a `video`, `audio`, or `interactive` has alternate text, and a decorative image is marked as decorative.
+- Braille: equation numbers are at the left of a numbered display, and local tags and cross-references to equations use the correct symbols.
+- LaTeX/PDF: an `idx` inside a `task` now appears in the index.
+- An `idx` or `notation` (or several in a row) with a space on both sides no longer leaves an extra space in the text, and leading whitespace in an index entry no longer affects its letter group.
+- Generating `latex-image`, `asymptote`, `sageplot`, `mermaid`, and `prefigure` images no longer fails when other generated files, such as QR codes, are missing.
 
 ### Added
 
 - `pretext validate --fail-on` (`error`, `warning`, or `advice`) names the least severe message that makes validation fail.  A schema violation is an error; the validation-plus stylesheet states the severity of each of its own messages.
+- `docinfo/accessibility` declares the hazards of the content (`@hazards`), a `summary` of its accessibility, and, for an `epub`, a claim of conformance to WCAG.  The EPUB conversion records them in the package.
+- `pretext validate` reports an `image` whose `@source` is a URL, since a remote image is never fetched.
+- `julia` is recognized as a programming language, with syntax highlighting in HTML.
 
 ### Changed
 
-- WeBWorK representation files now live in `webwork/representations/` inside the generated directory, following core.  They are regenerated automatically at the next build.  Problem (`.pg`) files have new names, so upload them again if you copied them to a WeBWorK server.  The old `.xml` files directly in `webwork/` are no longer used and can be deleted.
+- WeBWorK representation files now live in `webwork/representations/` inside the generated directory, following core.  They are regenerated automatically at the next build.  Old files are not removed: the `.xml` files directly in `webwork/` are no longer used and can be deleted.
+- The names of generated WeBWorK problem (`.pg`) files now begin with the kind of exercise (`inline-1_1.pg`, `exercises-1_1.pg`), so that two problems with the same number no longer overwrite each other.  If you copied these files to a WeBWorK server, upload them again.
+- The `jsxgraph` element, deprecated since 2018, is now ignored, and its graph does not appear in any output.  Use an `interactive` with `platform="jsxgraph"` instead; a deprecation message gives the steps.
+- The publication file's `source/@webwork-problems`, deprecated since 2022, is now ignored.  WeBWorK files are always in the generated directory.
+- JSXGraph interactives use version 1.14.4 of JSXGraph.
+- PreFigure diagrams are built with version 0.8 of PreFigure.
+- Preview images for YouTube videos are downloaded at a higher resolution.  Regenerate the `youtube` assets to replace existing ones.
 - `pretext validate` now fails (exit code 1) on errors and warnings only.  Advice, such as a note that an image's `shortdescription` is longer than some screen readers will read, is still in the report but no longer fails validation; use `--fail-on advice` for the earlier behavior.
 
 

@@ -32,7 +32,7 @@ jobs:
       - name: Run bump script
         run: |
           echo "Updating core commit"
-          python scripts/fetch_core_commit.py
+          python scripts/fetch_core_commit.py --skip-fetch
           echo "Finished"
 
       - name: setup git config

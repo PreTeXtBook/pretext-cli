@@ -1,5 +1,5 @@
 version = 1
-revision = 5
+revision = 3
 requires-python = ">=3.10, <4.0"
 resolution-markers = [
     "python_full_version >= '3.15'",
@@ -1632,7 +1632,7 @@ wheels = [
 
 [[package]]
 name = "prefig"
-version = "0.7.9"
+version = "0.8.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "click" },
@@ -1646,12 +1646,13 @@ dependencies = [
     { name = "scipy", version = "1.15.3", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
     { name = "scipy", version = "1.17.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11' and python_full_version < '3.13'" },
     { name = "scipy", version = "1.18.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.13'" },
+    { name = "segno" },
     { name = "shapely", version = "2.1.2", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
     { name = "shapely", version = "2.2.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/35/4b/d2a0f1c0c5be2147a0821bca5958c17e45fbd169bfdc8dd532fdf8f49ffa/prefig-0.7.9.tar.gz", hash = "sha256:0a1a1d9ebe31f20a6766e3b3ccb66cc3a996440883b64b6fc21c7c74a6171b69", size = 155069, upload-time = "2026-09-27T22:44:07.166Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/ab/0e/e4c8a02f5d8780fbd271616413f6261ecddd0885121f540b395f24a13924/prefig-0.8.1.tar.gz", hash = "sha256:dd8b2edae486c6688a969e6bbd6f6fd2779436c3ca8ff50bba9b9b5ef2e1fcc7", size = 163754, upload-time = "2026-12-22T21:59:09.714Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/ed/36/b118654f1b1e3e4c942624e8e6daf5e69da8bb57d0d9baf747fa11ac8304/prefig-0.7.9-py3-none-any.whl", hash = "sha256:2f62f74b04dd85f5c2358e59dc7cc0f68b93648f7d676c2c4c5d8f98ccd06702", size = 181858, upload-time = "2026-09-27T22:44:05.761Z" },
+    { url = "https://files.pythonhosted.org/packages/1a/40/2e4ecd168b8c81c29150d76bb35169b02874946875fa6105c372b2ae0a37/prefig-0.8.1-py3-none-any.whl", hash = "sha256:e3a8244d586b4cc2269a23a15d7c75520d83b0b35b59866602200dea5f0e4f5b", size = 191042, upload-time = "2026-12-22T21:59:08.424Z" },
 ]
 
 [package.optional-dependencies]
@@ -1733,8 +1734,8 @@ requires-dist = [
     { name = "pelican", extras = ["markdown"], marker = "extra == 'all'", specifier = ">=4.10,<5" },
     { name = "pelican", extras = ["markdown"], marker = "extra == 'homepage'", specifier = ">=4.10,<5" },
     { name = "playwright", specifier = ">=1,<2" },
-    { name = "prefig", extras = ["text"], marker = "extra == 'all'", specifier = ">=0.7.4,<0.8" },
-    { name = "prefig", extras = ["text"], marker = "extra == 'prefigure'", specifier = ">=0.7.4,<0.8" },
+    { name = "prefig", extras = ["text"], marker = "extra == 'all'", specifier = ">=0.8.1,<0.9" },
+    { name = "prefig", extras = ["text"], marker = "extra == 'prefigure'", specifier = ">=0.8.1,<0.9" },
     { name = "psutil", specifier = ">=7,<8" },
     { name = "pydantic-xml", specifier = "==2.14.3" },
     { name = "pymupdf", specifier = ">=1.24,<2" },
@@ -2443,6 +2444,15 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/cf/d9/135be205d9de8783193aff9cc3bf483a03a38e4b29432c954e8cb66ac14e/scipy-1.18.1-cp315-cp315t-musllinux_1_2_x86_64.whl", hash = "sha256:179ce34a8d0fe273d8883ba59e17e052247d08973dfcb743ca52bb1cce2d60b0", size = 37521946, upload-time = "2026-08-21T23:28:35.245Z" },
     { url = "https://files.pythonhosted.org/packages/5c/a2/5b7d5270621ab7cfa3f7766067bf95dc360b5efb6394694e8143b4156e2b/scipy-1.18.1-cp315-cp315t-win_amd64.whl", hash = "sha256:5632e3ae3d09197c446310cd5187de63e28448ce22f0f67b2b93d97503c0c230", size = 37408295, upload-time = "2026-08-21T23:28:40.724Z" },
     { url = "https://files.pythonhosted.org/packages/63/ad/741c19fcb66755ff953daf9243af8480e4bf3d7fbe57583c178c7d2b6b51/scipy-1.18.1-cp315-cp315t-win_arm64.whl", hash = "sha256:eda632a7981f69730d6281f451db9c1c370993a2c0d7ddb43e2a809a2862b83a", size = 25319710, upload-time = "2026-08-21T23:28:45.713Z" },
+]
+
+[[package]]
+name = "segno"
+version = "1.6.6"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/1c/2e/b396f750c53f570055bf5a9fc1ace09bed2dff013c73b7afec5702a581ba/segno-1.6.6.tar.gz", hash = "sha256:e60933afc4b52137d323a4434c8340e0ce1e58cec71439e46680d4db188f11b3", size = 1628586, upload-time = "2025-03-12T22:12:53.324Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/d6/02/12c73fd423eb9577b97fc1924966b929eff7074ae6b2e15dd3d30cb9e4ae/segno-1.6.6-py3-none-any.whl", hash = "sha256:28c7d081ed0cf935e0411293a465efd4d500704072cdb039778a2ab8736190c7", size = 76503, upload-time = "2025-03-12T22:12:48.106Z" },
 ]
 
 [[package]]
