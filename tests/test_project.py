@@ -458,9 +458,10 @@ def test_validate_source_counts_experimental_apart(
         "",
     ]
 
-    def _fake_validate(**kwargs: Any) -> None:
+    def _fake_validate(**kwargs: Any) -> str:
         report = Path(kwargs["dest_dir"]) / "main-validation.txt"
         report.write_text("\n".join(report_lines), encoding="utf-8")
+        return str(report)
 
     with utils.working_directory(prj_path):
         project = pr.Project.parse()
@@ -484,7 +485,7 @@ def test_validate_source_passes_report_form_to_core(
     shutil.copytree(EXAMPLES_DIR / "projects" / "project_refactor" / "simple", prj_path)
     handed_to_core = {}
 
-    def _fake_validate(**kwargs: Any) -> None:
+    def _fake_validate(**kwargs: Any) -> str:
         handed_to_core.update(kwargs)
         report = Path(kwargs["dest_dir"]) / "main-validation.txt"
         report.write_text(
@@ -492,6 +493,7 @@ def test_validate_source_passes_report_form_to_core(
             "main.ptx\t/pretext/article[1]/notation[1]\t20\texperimental\tnew markup\n",
             encoding="utf-8",
         )
+        return str(report)
 
     with utils.working_directory(prj_path):
         project = pr.Project.parse()
@@ -504,6 +506,66 @@ def test_validate_source_passes_report_form_to_core(
     assert handed_to_core["report_form"] == "terse"
     assert result is not None
     assert (result.message_count, result.experimental) == (1, 1)
+
+
+@pytest.mark.parametrize("report_name", ["main-validation.txt", "current-report.txt"])
+def test_validate_source_uses_current_report_name(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, report_name: str
+) -> None:
+    """Use the report returned by core, not a name reconstructed by the CLI."""
+    prj_path = tmp_path / "simple"
+    shutil.copytree(EXAMPLES_DIR / "projects" / "project_refactor" / "simple", prj_path)
+    dest_dir = tmp_path / "reports"
+    dest_dir.mkdir()
+    previous = dest_dir / "main-validation.txt"
+    previous.write_text(
+        "main.ptx\t/article[1]\t1\tschema\told message", encoding="utf-8"
+    )
+
+    def _fake_validate(**kwargs: Any) -> str:
+        report = Path(kwargs["dest_dir"]) / report_name
+        report.write_text(
+            "main.ptx\t/article[1]\t2\tnew-check\tPTX:WARNING: new message",
+            encoding="utf-8",
+        )
+        return str(report)
+
+    with utils.working_directory(prj_path):
+        project = pr.Project.parse()
+        monkeypatch.setattr(pr.core, "validate", _fake_validate)
+        result = project.get_target().validate_source(
+            dest_dir=dest_dir, report_form="terse"
+        )
+
+    assert result is not None
+    assert result.report == dest_dir / report_name
+    assert result.counts == {"error": 0, "warning": 1, "advice": 0}
+    if report_name != previous.name:
+        assert previous.read_text(encoding="utf-8").endswith("old message")
+
+
+@pytest.mark.parametrize("previous_report_exists", [False, True])
+def test_validate_source_ignores_old_report_when_core_writes_none(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, previous_report_exists: bool
+) -> None:
+    """A missing current report must not be replaced by an earlier run's report."""
+    prj_path = tmp_path / "simple"
+    shutil.copytree(EXAMPLES_DIR / "projects" / "project_refactor" / "simple", prj_path)
+    with utils.working_directory(prj_path):
+        project = pr.Project.parse()
+        previous = project.logs_abspath() / "main-validation.txt"
+        if previous_report_exists:
+            previous.parent.mkdir(parents=True, exist_ok=True)
+            previous.write_text("Validation Report\n(no messages)", encoding="utf-8")
+
+        monkeypatch.setattr(pr.core, "validate", lambda **kwargs: None)
+        assert project.get_target().validate_source() is None
+
+        if previous_report_exists:
+            assert (
+                previous.read_text(encoding="utf-8")
+                == "Validation Report\n(no messages)"
+            )
 
 
 def test_executables_deprecated_and_unknown() -> None:

@@ -980,6 +980,39 @@ def test_validate_fail_on_sets_the_exit_code(
     assert result.exit_code == exit_code
 
 
+def test_validate_reports_unavailable_instead_of_old_success(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """If core reports no new result, the CLI exits 2 despite an old clean report."""
+    from click.testing import CliRunner
+    from pretext import cli, core
+
+    project = tmp_path / "simple"
+    shutil.copytree(EXAMPLES_DIR / "projects" / "project_refactor" / "simple", project)
+    previous = project / "logs" / "main-validation.txt"
+    previous.parent.mkdir(exist_ok=True)
+    previous.write_text("Validation Report\n(no messages)", encoding="utf-8")
+
+    monkeypatch.chdir(project)
+    monkeypatch.setattr(utils, "check_for_updates", lambda: None)
+    monkeypatch.setattr(core, "validate", lambda **kwargs: None)
+    cli.error_flush_handler.buffer.clear()
+    try:
+        result = CliRunner().invoke(cli.main, ["validate"])
+
+        assert result.exit_code == 2
+        assert "Validation could not be performed." in caplog.messages
+        assert not any(
+            message.startswith(("PreTeXt source passed validation", "Report: "))
+            for message in caplog.messages
+        )
+        assert (
+            previous.read_text(encoding="utf-8") == "Validation Report\n(no messages)"
+        )
+    finally:
+        cli.error_flush_handler.buffer.clear()
+
+
 # ---------------------------------------------------------------------------
 # 6. View (preview server)
 # ---------------------------------------------------------------------------

@@ -9,6 +9,10 @@ Instructions: Add a subsection under `[Unreleased]` for additions, fixes, change
 
 ## [Unreleased]
 
+### Fixed
+
+- `pretext validate` no longer reports results from a previous run when core cannot produce a new validation report.
+
 ## [2.60.0] - 2026-12-25
 
 Includes updates to core through commit: [ae3261d](https://github.com/PreTeXtBook/pretext/commit/ae3261ddf84be77707e103c88b207e9c308867b1)
