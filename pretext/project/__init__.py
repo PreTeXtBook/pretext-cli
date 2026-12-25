@@ -1093,7 +1093,7 @@ class Target(pxml.BaseXmlModel, tag="target", search_mode=SearchMode.UNORDERED):
             overrides = {"jing": " ".join(salve_command)}
             self._project.init_core(overrides)
         try:
-            core.validate(
+            report_name = core.validate(
                 xml_source=self.source_abspath(),
                 pub_file=self.publication_abspath().as_posix(),
                 stringparams=self.stringparams.copy(),
@@ -1111,9 +1111,11 @@ class Target(pxml.BaseXmlModel, tag="target", search_mode=SearchMode.UNORDERED):
             if overrides is not None:
                 # Put the project's own executables back for anything that follows.
                 self._project.init_core()
-        report = dest_dir / (self.source_abspath().stem + "-validation.txt")
+        if report_name is None:
+            # Core wrote no report for this run; do not read an earlier one.
+            return None
+        report = Path(report_name)
         if not report.exists():
-            # core returns without a report when it cannot reach a validation server.
             return None
         lines = report.read_text(encoding="utf-8").splitlines()
         # Every message names the check that raised it. The survey of
