@@ -45,6 +45,7 @@ def test_parse_git_remote() -> None:
     valids = [
         "git@github.com:PreTeXtBook/pretext-cli.git",
         "https://github.com/PreTeXtBook/pretext-cli.git",
+        "https://github.com/PreTeXtBook/pretext-cli.git/",
         "https://github.com/PreTeXtBook/pretext-cli",
         "https://github.com/PreTeXtBook/pretext-cli/",
     ]
