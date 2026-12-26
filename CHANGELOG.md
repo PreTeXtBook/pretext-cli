@@ -16,6 +16,10 @@ Instructions: Add a subsection under `[Unreleased]` for additions, fixes, change
 - `pretext deploy` no longer puts a GitHub access token in the messages and links it prints, or in its request to GitHub for the repository's name.  This happened when the token was stored in the URL of the git remote, as it is when `pretext deploy` sets up the remote.
 - `pretext deploy` sets up the remote correctly when the pasted URL of the repository ends with a slash.  If an earlier attempt left an incorrect remote, run `git remote remove origin` and deploy again.
 
+### Changed
+
+- Images from `latex-image` are cropped with version 2 of pdfCropMargins, and PyPDF2, which is no longer maintained, is no longer installed.
+
 ## [2.60.0] - 2026-12-25
 
 Includes updates to core through commit: [ae3261d](https://github.com/PreTeXtBook/pretext/commit/ae3261ddf84be77707e103c88b207e9c308867b1)
