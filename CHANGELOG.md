@@ -11,6 +11,7 @@ Instructions: Add a subsection under `[Unreleased]` for additions, fixes, change
 
 ### Fixed
 
+- `pretext deploy` now reports the correct GitHub Pages URL when the remote ends in `.git/`.
 - `pretext validate` no longer reports results from a previous run when core cannot produce a new validation report.
 
 ## [2.60.0] - 2026-12-25
