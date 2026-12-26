@@ -1028,6 +1028,13 @@ def parse_git_remote(string: str) -> t.List[str]:
     return repo_info[-2:]
 
 
+def redact_credentials(string: str) -> str:
+    """
+    Remove the username and any password or access token from each http(s) URL in a string, so that the string can be logged or used to build links.
+    """
+    return re.sub(r"(https?://)[^/\s]+@", r"\1", string)
+
+
 def publish_to_ghpages(
     directory: Path,
     update_source: bool,
@@ -1101,8 +1108,7 @@ def publish_to_ghpages(
         )
         log.info("")
         repourl = input("Paste url here: ")
-        username = repourl.split("/")[-2]
-        reponame = repourl.split("/")[-1]
+        username, reponame = parse_git_remote(repourl)
         log.info("")
         log.info("Next, set up a GitHub personal access token. Instructions:")
         log.info(
@@ -1124,14 +1130,16 @@ def publish_to_ghpages(
     ghp_import.ghp_import(
         directory, mesg="Latest build deployed.", nojekyll=True, cname=cname
     )
+    # The remote's URL can contain the user's access token (we put it there ourselves, above), so only use the redacted version in messages, links, and requests.
+    origin_url = redact_credentials(origin.url)
     try:
-        repo_user, repo_name = parse_git_remote(origin.url)
+        repo_user, repo_name = parse_git_remote(origin_url)
         # The locally saved remote URL can go stale after a GitHub repo is
         # renamed. Ask GitHub for the name so the links we print below are correct.
         # Skip the lookup when not pushing (those links aren't printed, and the
         # user may be offline) and for non-GitHub remotes (the same owner/name
         # on GitHub could belong to someone else).
-        if not no_push and "github.com" in origin.url:
+        if not no_push and "github.com" in origin_url:
             try:
                 response = requests.get(
                     f"https://api.github.com/repos/{repo_user}/{repo_name}", timeout=5
@@ -1148,7 +1156,7 @@ def publish_to_ghpages(
         else:
             pages_url = f"https://{repo_user}.github.io/{repo_name}/"
     except Exception as e:
-        log.error(f"Unable to parse GitHub URL from {origin.url}")
+        log.error(f"Unable to parse GitHub URL from {origin_url}")
         log.error("Deploy unsuccessful")
         log.debug(e, exc_info=True)
         return
@@ -1169,7 +1177,7 @@ def publish_to_ghpages(
         log.warning(
             f"There was an issue connecting to GitHub repository located at {repo_url}\n"
         )
-        log.debug(detail)
+        log.debug(redact_credentials(detail))
         log.info(
             "Make sure you have set up authentication for GitHub.  For more information, visit:"
         )
@@ -1181,7 +1189,7 @@ def publish_to_ghpages(
             "You can also try to run `pretext deploy --no-push` to skip this step, then switch to the `gh-pages` branch (using `git checkout gh-pages`) and push manually."
         )
         log.info("")
-        log.info(f"(If `{origin.url}` doesn't match your GitHub repository,")
+        log.info(f"(If `{origin_url}` doesn't match your GitHub repository,")
         log.info(
             "use `git remote remove origin` on the command line then try to deploy again.)"
         )

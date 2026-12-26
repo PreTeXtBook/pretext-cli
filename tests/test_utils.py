@@ -8,12 +8,14 @@ detection, and small string/path utilities.  Anything requiring a real
 """
 
 import fnmatch
+import logging
 import zipfile
 import os
 import sys
 import typing as t
 import pytest
 from pathlib import Path
+from unittest import mock
 from lxml import etree as ET  # noqa: N812
 from pretext import utils
 
@@ -51,6 +53,122 @@ def test_parse_git_remote() -> None:
     for string in valids:
         assert utils.parse_git_remote(string)[0] == "PreTeXtBook"
         assert utils.parse_git_remote(string)[1] == "pretext-cli"
+
+
+@pytest.mark.parametrize(
+    "string, expected",
+    [
+        ("https://user:ghp_FAKE@github.com/a/b.git", "https://github.com/a/b.git"),
+        ("https://ghp_FAKE@github.com/a/b.git", "https://github.com/a/b.git"),
+        ("https://user:ghp_F@KE@github.com/a/b", "https://github.com/a/b"),
+        (
+            "unable to access 'https://user:ghp_FAKE@github.com/a/b/': error 403",
+            "unable to access 'https://github.com/a/b/': error 403",
+        ),
+        # Nothing to hide in these.
+        ("https://github.com/a/b.git", "https://github.com/a/b.git"),
+        ("https://github.com/a/b@c", "https://github.com/a/b@c"),
+        ("git@github.com:a/b.git", "git@github.com:a/b.git"),
+    ],
+)
+def test_redact_credentials(string: str, expected: str) -> None:
+    assert utils.redact_credentials(string) == expected
+
+
+class Deployment(t.NamedTuple):
+    """What a call to `publish_to_ghpages` did, with the network mocked."""
+
+    remote_url: str
+    requested_urls: t.List[str]
+    log_text: str
+
+
+@pytest.fixture
+def deploy(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> t.Callable[..., Deployment]:
+    """Runs `publish_to_ghpages` on a new project.  Its git remote is `remote`, or if there is none, the user is prompted and pastes `pasted` and an access token."""
+    git = pytest.importorskip("git")
+
+    def run(
+        remote: t.Optional[str] = None,
+        pasted: str = "",
+        push_error: t.Optional[Exception] = None,
+    ) -> Deployment:
+        (tmp_path / "project.ptx").write_text("<project/>")
+        (tmp_path / ".gitignore").write_text("output")
+        (tmp_path / "output").mkdir()
+        (tmp_path / "output" / "index.html").write_text("<html/>")
+        repo = git.Repo.init(tmp_path)
+        with repo.config_writer() as config:
+            config.set_value("user", "name", "Test")
+            config.set_value("user", "email", "test@example.com")
+        repo.git.add(all=True)
+        repo.git.commit(message="Initial commit")
+        if remote is not None:
+            repo.create_remote("origin", remote)
+        answers = iter([pasted, "ghp_FAKE"])
+        monkeypatch.chdir(tmp_path)
+        monkeypatch.setattr("builtins.input", lambda _prompt: next(answers))
+        get = mock.Mock(return_value=mock.Mock(ok=False))
+        monkeypatch.setattr(utils.requests, "get", get)
+        push = mock.Mock(return_value=[], side_effect=push_error)
+        monkeypatch.setattr(git.Remote, "push", push)
+        # Pelican's filter drops messages that an earlier test already logged.
+        monkeypatch.setattr(utils.log, "filters", [])
+        with caplog.at_level(logging.DEBUG, logger="ptxlogger"):
+            utils.publish_to_ghpages(tmp_path / "output", update_source=False)
+        assert push.called
+        return Deployment(
+            remote_url=repo.remotes.origin.url,
+            requested_urls=[call.args[0] for call in get.call_args_list],
+            log_text=caplog.text,
+        )
+
+    return run
+
+
+@pytest.mark.parametrize(
+    "pasted",
+    [
+        "https://github.com/example/course.git",
+        "https://github.com/example/course",
+        "https://github.com/example/course/",
+        "git@github.com:example/course.git",
+    ],
+)
+def test_deploy_sets_up_remote(
+    pasted: str, deploy: t.Callable[..., Deployment]
+) -> None:
+    result = deploy(pasted=pasted)
+    assert result.remote_url == "https://example:ghp_FAKE@github.com/example/course"
+    assert result.requested_urls == ["https://api.github.com/repos/example/course"]
+    assert "https://example.github.io/course/" in result.log_text
+    assert "ghp_FAKE" not in result.log_text
+
+
+@pytest.mark.parametrize(
+    "remote",
+    [
+        "https://example:ghp_FAKE@github.com/example/course.git",
+        # Earlier versions saved this when the pasted URL ended with a slash.
+        "https://course:ghp_FAKE@github.com/course/",
+    ],
+)
+def test_deploy_never_reveals_token(
+    remote: str, deploy: t.Callable[..., Deployment]
+) -> None:
+    import git
+
+    error = git.GitCommandError(
+        "git push", 128, f"fatal: unable to access '{remote}'"
+    )  # type: ignore
+    result = deploy(remote=remote, push_error=error)
+    assert "Deploy was unsuccessful." in result.log_text
+    assert "unable to access" in result.log_text
+    assert "ghp_FAKE" not in result.log_text
+    assert result.requested_urls
+    assert not any("ghp_FAKE" in url for url in result.requested_urls)
 
 
 def test_is_unmodified() -> None:
