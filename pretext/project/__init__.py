@@ -1132,7 +1132,18 @@ class Target(pxml.BaseXmlModel, tag="target", search_mode=SearchMode.UNORDERED):
         no_knowls: bool = False,
         latex: bool = False,
         clean_tmp_dirs: bool = True,
+        latest_runestone: bool = False,
     ) -> None:
+        """
+        Builds the current target.  Options:
+           - clean: boolean.  When True, empties the output directory first.
+           - generate: boolean.  When True (default), generates any assets whose source has changed.
+           - xmlid: optional string to specify the root of the subtree of the xml document to build.
+           - no_knowls: boolean.  When True, uses hyperlinks in place of knowls.
+           - latex: boolean.  When True, a PDF build also outputs its LaTeX source.
+           - clean_tmp_dirs: boolean.  When False, keeps core's temporary directories.
+           - latest_runestone: boolean.  When True, an HTML build downloads the latest release of Runestone Services, in place of using the release bundled with the CLI (default).
+        """
         # Divisions are built one at a time, by targets made for the purpose.
         if self.divisions is not None:
             self._build_divisions(
@@ -1142,6 +1153,7 @@ class Target(pxml.BaseXmlModel, tag="target", search_mode=SearchMode.UNORDERED):
                 no_knowls=no_knowls,
                 latex=latex,
                 clean_tmp_dirs=clean_tmp_dirs,
+                latest_runestone=latest_runestone,
             )
             return
 
@@ -1242,7 +1254,10 @@ class Target(pxml.BaseXmlModel, tag="target", search_mode=SearchMode.UNORDERED):
                     # out_file is never None here: see `_output_filename`
                     assert out_file is not None and custom_xsl is not None
                     self._build_division_package(
-                        stringparams_copy, custom_xsl, Path(out_file)
+                        stringparams_copy,
+                        custom_xsl,
+                        Path(out_file),
+                        latest_runestone=latest_runestone,
                     )
                 else:
                     core.html(
@@ -1254,7 +1269,9 @@ class Target(pxml.BaseXmlModel, tag="target", search_mode=SearchMode.UNORDERED):
                         extra_xsl=custom_xsl,
                         out_file=out_file,
                         dest_dir=self.output_dir_abspath().as_posix(),
-                        ext_rs_methods=utils.rs_methods,
+                        ext_rs_methods=partial(
+                            utils.rs_methods, use_latest=latest_runestone
+                        ),
                     )
             elif self.format == Format.PDF:
                 if self.method == Method.FO:
@@ -1443,7 +1460,11 @@ class Target(pxml.BaseXmlModel, tag="target", search_mode=SearchMode.UNORDERED):
         return xmlid + (".tex" if self.format == Format.LATEX else ".pdf")
 
     def _build_division_package(
-        self, stringparams: t.Dict[str, str], division_xsl: Path, zip_path: Path
+        self,
+        stringparams: t.Dict[str, str],
+        division_xsl: Path,
+        zip_path: Path,
+        latest_runestone: bool,
     ) -> None:
         """
         Build the HTML for this target's single division and zip it as `zip_path`.
@@ -1464,7 +1485,7 @@ class Target(pxml.BaseXmlModel, tag="target", search_mode=SearchMode.UNORDERED):
                 extra_xsl=division_xsl,
                 out_file=None,
                 dest_dir=build_dir,
-                ext_rs_methods=utils.rs_methods,
+                ext_rs_methods=partial(utils.rs_methods, use_latest=latest_runestone),
             )
             utils.package_division_html(
                 Path(build_dir),
@@ -1614,6 +1635,7 @@ class Target(pxml.BaseXmlModel, tag="target", search_mode=SearchMode.UNORDERED):
         no_knowls: bool,
         latex: bool,
         clean_tmp_dirs: bool,
+        latest_runestone: bool,
     ) -> None:
         """
         Build each division that this target's `divisions` selects, as a document of its own, and gather the results into one zip file if the target has an `output_filename`.
@@ -1661,6 +1683,7 @@ class Target(pxml.BaseXmlModel, tag="target", search_mode=SearchMode.UNORDERED):
                 no_knowls=no_knowls,
                 latex=latex,
                 clean_tmp_dirs=clean_tmp_dirs,
+                latest_runestone=latest_runestone,
             )
             built.append(self.output_dir_abspath() / self._division_output_name(xmlid))
         if self.format == Format.HTML and self.compression is None:

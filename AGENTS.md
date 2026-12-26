@@ -4,8 +4,8 @@ The CLI wraps PreTeXt core (the `pretext` repository): `pretext/core/` holds cor
 
 ## Commands
 
-- Install and fetch the pinned core: `uv sync --all-extras`, then `uv run python scripts/fetch_core.py`. Rerun the fetch whenever `CORE_COMMIT` in `pretext/__init__.py` changes upstream.
-- Move the pin to the latest core commit: `uv run python scripts/fetch_core_commit.py`, which also runs the fetch (`--skip-fetch` updates only `CORE_COMMIT`).
+- Install and fetch the pinned core and Runestone Services: `uv sync --all-extras`, then `uv run python scripts/fetch_core.py`. Rerun the fetch whenever `CORE_COMMIT` or `RUNESTONE_VERSION` in `pretext/__init__.py` changes upstream.
+- Move the pins to the latest core commit and Runestone Services release: `uv run python scripts/fetch_core_commit.py`, which also runs the fetch (`--skip-fetch` updates only the pins). HTML builds use the pinned Runestone Services, so moving the pin is how its fixes reach authors.
 - Run the development CLI with `uv run pretext ...`, never a bare `pretext`, which may be a separately installed release.
 - Before committing: `uv run black .`, `uv run flake8`, `uv run mypy`, and `uv run pytest` (narrow with `-k <name>`).
 - Add user-facing changes to [CHANGELOG.md](CHANGELOG.md) under `## [Unreleased]`; the release workflow adds version headings.

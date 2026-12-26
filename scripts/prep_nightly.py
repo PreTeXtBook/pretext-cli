@@ -6,6 +6,8 @@ from datetime import datetime
 import fileinput
 from typing import Any, Dict
 
+from fetch_core_commit import pin_latest_runestone
+
 
 def commit_data(repo: str) -> Dict[str, Any]:
     lastcommit = {}
@@ -55,6 +57,9 @@ def main(args: str = None) -> None:
             )
         else:
             print(line.rstrip())
+
+    # Update Runestone Services (temporarily), so nightlies test the latest release:
+    pin_latest_runestone()
 
     # Update version (temporarily) in pyproject.toml:
     for line in fileinput.input(

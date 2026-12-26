@@ -30,6 +30,22 @@ target = project.new_target(
 target.build()
 ```
 
+## Runestone Services
+
+HTML builds use the release of Runestone Services that is bundled with the CLI
+(`pretext.RUNESTONE_VERSION`), so a new release does not affect them. To download
+and use the latest release instead, as when building books for a Runestone
+server:
+
+```python
+project.get_target("runestone").build(latest_runestone=True)
+```
+
+If Runestone cannot be reached to find the latest release, the build logs a
+warning and uses the bundled one. The option has no effect on a target whose publication file loads
+static files from the PreTeXt CDN. The command line equivalent is
+`pretext build --latest-runestone`.
+
 ## Why set `source` and `publication` to `Path("")`?
 
 `Project` prepends its own base paths to each target's `source` and

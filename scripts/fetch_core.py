@@ -6,7 +6,7 @@ import shutil
 import tempfile
 import zipfile
 
-from pretext import CORE_COMMIT
+from pretext import CORE_COMMIT, RUNESTONE_VERSION
 import utils
 import lxml.etree as ET  # noqa: N812
 
@@ -14,32 +14,37 @@ import bundle_resources
 
 
 def get_runestone_services() -> None:
+    print(f"Requesting Runestone Services {RUNESTONE_VERSION}.")
     # work in temporary directory:
     with tempfile.TemporaryDirectory(prefix="ptxcli_") as tmpdirname:
 
         # download runestone files to temporary directory:
 
-        # Get runestone services file:
+        # Get the file that describes this version of Runestone Services:
         rs_services_path = Path(tmpdirname) / "runestone_services.xml"
         rs_services_file = requests.get(
-            "https://runestone.academy/cdn/runestone/latest/webpack_static_imports.xml",
+            f"https://runestone.academy/cdn/runestone/{RUNESTONE_VERSION}/webpack_static_imports.xml",
             timeout=10,
         )
+        rs_services_file.raise_for_status()
+        rs_services_path.write_bytes(rs_services_file.content)
 
-        with open(rs_services_path, "wb") as f:
-            f.write(rs_services_file.content)
-            services = ET.fromstring(rs_services_file.content)
-            # Interrogate the services XML
-            rs_cdn_url = services.xpath("/all/cdn-url")[0].text
-            # single Runestone Services version
-            rs_version = services.xpath("/all/version")[0].text
+        # Interrogate the services XML
+        services = ET.fromstring(rs_services_file.content)
+        rs_cdn_url = services.xpath("/all/cdn-url")[0].text
+        # The version that core will read from this file, to name the archive
+        rs_version = services.xpath("/all/version")[0].text
+        if rs_version != RUNESTONE_VERSION:
+            raise ValueError(
+                f"Requested Runestone Services {RUNESTONE_VERSION} but received {rs_version}."
+            )
 
         # Get the rs_services tgz file
         services_file_name = "dist-{}.tgz".format(rs_version)
         rs_services_tgz_path = Path(tmpdirname) / services_file_name
         rs_services_tgz = requests.get(rs_cdn_url + services_file_name, timeout=10)
-        with open(rs_services_tgz_path, "wb") as f:
-            f.write(rs_services_tgz.content)
+        rs_services_tgz.raise_for_status()
+        rs_services_tgz_path.write_bytes(rs_services_tgz.content)
 
         # Now zip these two files and put them in the resources directory
         with zipfile.ZipFile(
