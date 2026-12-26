@@ -13,6 +13,8 @@ Instructions: Add a subsection under `[Unreleased]` for additions, fixes, change
 
 - `pretext deploy` now reports the correct GitHub Pages URL when the remote ends in `.git/`.
 - `pretext validate` no longer reports results from a previous run when core cannot produce a new validation report.
+- `pretext deploy` no longer puts a GitHub access token in the messages and links it prints, or in its request to GitHub for the repository's name.  This happened when the token was stored in the URL of the git remote, as it is when `pretext deploy` sets up the remote.
+- `pretext deploy` sets up the remote correctly when the pasted URL of the repository ends with a slash.  If an earlier attempt left an incorrect remote, run `git remote remove origin` and deploy again.
 
 ## [2.60.0] - 2026-12-25
 
