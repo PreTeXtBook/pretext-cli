@@ -14,6 +14,10 @@ Instructions: Add a subsection under `[Unreleased]` for additions, fixes, change
 - `pretext deploy` now reports the correct GitHub Pages URL when the remote ends in `.git/`.
 - `pretext validate` no longer reports results from a previous run when core cannot produce a new validation report.
 
+### Changed
+
+- Images from `latex-image` are cropped with version 2 of pdfCropMargins, and PyPDF2, which is no longer maintained, is no longer installed.
+
 ## [2.60.0] - 2026-12-25
 
 Includes updates to core through commit: [ae3261d](https://github.com/PreTeXtBook/pretext/commit/ae3261ddf84be77707e103c88b207e9c308867b1)

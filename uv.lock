@@ -1406,15 +1406,18 @@ wheels = [
 
 [[package]]
 name = "pdfcropmargins"
-version = "1.0.9"
+version = "2.2.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "pillow", version = "12.3.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
     { name = "pillow", version = "13.0.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
-    { name = "pypdf2" },
+    { name = "pymupdf" },
     { name = "wheel" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/24/d9/d9bb0286d9c8e0aa2a752c7bad654f6491daefaab6b1737544ab62caf0db/pdfCropMargins-1.0.9.tar.gz", hash = "sha256:e9b1304e07955eeb0a3b440534f5ee8c0d849ff98dd433db0cee1346be4a05e2", size = 1843993, upload-time = "2022-07-15T01:27:20.105Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/57/67/b543a3f76b4033ed463da776f35df9b18cba6b58c6706d67ee1b0b57d7bf/pdfcropmargins-2.2.1.tar.gz", hash = "sha256:163385c3ad5f19707633c2da754126d292a7daf525d5292006cc4e981ad7b484", size = 842201, upload-time = "2025-04-20T20:59:18.489Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/4f/46/c93c4e41cc7a36212ffec96373091bd2d95ceef7bdc8526498af59b4efc1/pdfcropmargins-2.2.1-py3-none-any.whl", hash = "sha256:42730dde4f500a32380c0e34631eb2ac00bf627c91c2aa9eb8554faef128f502", size = 808514, upload-time = "2025-04-20T20:59:16.217Z" },
+]
 
 [[package]]
 name = "pelican"
@@ -1778,7 +1781,6 @@ dependencies = [
     { name = "psutil" },
     { name = "pydantic-xml" },
     { name = "pymupdf" },
-    { name = "pypdf2" },
     { name = "qrcode" },
     { name = "requests" },
     { name = "single-version" },
@@ -1830,7 +1832,7 @@ requires-dist = [
     { name = "gitpython", specifier = ">=3,<4" },
     { name = "jinja2", specifier = ">=3,<4" },
     { name = "lxml", specifier = ">=6,<7" },
-    { name = "pdfcropmargins", specifier = ">=1.0.9,<1.1" },
+    { name = "pdfcropmargins", specifier = ">=2.2.1,<3" },
     { name = "pelican", extras = ["markdown"], marker = "extra == 'all'", specifier = ">=4.10,<5" },
     { name = "pelican", extras = ["markdown"], marker = "extra == 'homepage'", specifier = ">=4.10,<5" },
     { name = "playwright", specifier = ">=1,<2" },
@@ -1839,7 +1841,6 @@ requires-dist = [
     { name = "psutil", specifier = ">=7,<8" },
     { name = "pydantic-xml", specifier = "==2.14.3" },
     { name = "pymupdf", specifier = ">=1.24,<2" },
-    { name = "pypdf2", specifier = ">=2.5,<2.6" },
     { name = "qrcode", specifier = ">=7,<8" },
     { name = "requests", specifier = ">=2,<3" },
     { name = "single-version", specifier = ">=1,<2" },
@@ -2167,15 +2168,6 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/e2/93/08f404a1f0155fe24137cf2d3aabd3e2b4b08c62053ed89c60f2611be3e9/pymupdf-1.28.2-cp310-abi3-win_arm64.whl", hash = "sha256:ffe91a24edc75c80da2a4b62f50fc0f54632d34fc8fe4cbc48e5c7ff07cf8fb4", size = 19759252, upload-time = "2026-08-06T21:39:12.937Z" },
     { url = "https://files.pythonhosted.org/packages/58/8c/d897dcd32a25b58186c968b15ce4324ca029e9d96460de12325314e390be/pymupdf-1.28.2-cp313-abi3-pyemscripten_2025_0_wasm32.whl", hash = "sha256:2e1b574c0fd2cb238021033fd3c0f9c4388816638df064e4bfb56d9d81736dc8", size = 18399403, upload-time = "2026-08-06T21:39:25.008Z" },
     { url = "https://files.pythonhosted.org/packages/f6/f1/de34a1c53fe2bf8c6e71db84b0ced782d408970c9810d2b456a2ae96814c/pymupdf-1.28.2-cp314-cp314t-manylinux_2_28_x86_64.whl", hash = "sha256:fd481ed48bef56305c41fb7e05a055c03345c899c7b101dad086258b438f8168", size = 25802333, upload-time = "2026-08-06T21:39:41.426Z" },
-]
-
-[[package]]
-name = "pypdf2"
-version = "2.5.0"
-source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/f2/bb/c493d1b2b5a00fc81618e955c35079c5e3f6df80c8a1e656c781710a8fac/PyPDF2-2.5.0.tar.gz", hash = "sha256:5802b1f40fa79be1b5ab9edc95a4e7f7e73399589db4f0e66ca831f449e7a2cd", size = 192290, upload-time = "2022-07-10T14:17:51.016Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/b2/54/14f9ce3287c995e290206c1a75287aa308e961109fe6a3fb2a91b01a67e3/PyPDF2-2.5.0-py3-none-any.whl", hash = "sha256:72212067234907341df620e59d6713ec702fa3300cda4559175a71f6fcd12a83", size = 200357, upload-time = "2022-07-10T14:17:48.907Z" },
 ]
 
 [[package]]
