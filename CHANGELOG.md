@@ -19,7 +19,7 @@ Instructions: Add a subsection under `[Unreleased]` for additions, fixes, change
 ### Changed
 
 - Images from `latex-image` are cropped with version 2 of pdfCropMargins, and PyPDF2, which is no longer maintained, is no longer installed.
-- Slideshows color programs with Runestone's code highlighter, as HTML output does, in place of Prism.  A slideshow build now places Runestone Services, as an HTML build does.
+- Slideshows color programs with Runestone's code highlighter, as HTML output does, in place of Prism.  The highlighter loads from Runestone's CDN, unless the publication file asks for local resources; then the build places Runestone Services, as an HTML build does.
 
 ## [2.60.0] - 2026-12-25
 
