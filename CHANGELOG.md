@@ -12,6 +12,9 @@ Instructions: Add a subsection under `[Unreleased]` for additions, fixes, change
 ### Added
 
 - `pretext build --latest-runestone` builds HTML and slideshows with the latest release of Runestone Services, downloaded if necessary.  In Python, use `Target.build(latest_runestone=True)`.
+- A `figure` can hold a `stack` of two or more images, which share the caption and number of the figure.
+- Validation accepts named styles and palettes in PreFigure diagrams, and `define-style`, `define-palette`, and `palette` in a `prefigure-preamble`.
+- HTML printouts: the text size in the print preview can be 22 or 24 points.
 
 ### Changed
 
@@ -19,6 +22,9 @@ Instructions: Add a subsection under `[Unreleased]` for additions, fixes, change
 - `pretext support` reports the bundled version of Runestone Services.
 - Images from `latex-image` are cropped with version 2 of pdfCropMargins, and PyPDF2, which is no longer maintained, is no longer installed.
 - Slideshows color programs with Runestone's code highlighter, as HTML output does, in place of Prism.  The highlighter loads from Runestone's CDN, unless the publication file asks for local resources; then the build places Runestone Services, as an HTML build does.
+- HTML: a `program` or `pf` is colored with Runestone's code highlighter in place of Prism, so it matches the editor of interactive programs, in light and dark modes, and uses the monospace font of the theme.  Programs in `basic` and `llvm` are no longer colored.  Custom CSS or JavaScript that relies on Prism's class names, such as `token` or `language-python`, needs to be updated.
+- HTML printouts: the print preview can end a page inside a long block, such as an `example` or a `solution`, to avoid a large gap at the foot of the page.
+- PreFigure diagrams are built with version 0.8.2 of PreFigure, which draws odd roots of negative numbers and leaves a gap where a curve has no real value.
 
 ### Fixed
 
@@ -26,6 +32,17 @@ Instructions: Add a subsection under `[Unreleased]` for additions, fixes, change
 - `pretext validate` no longer reports results from a previous run when core cannot produce a new validation report.
 - `pretext deploy` no longer puts a GitHub access token in the messages and links it prints, or in its request to GitHub for the repository's name.  This happened when the token was stored in the URL of the git remote, as it is when `pretext deploy` sets up the remote.
 - `pretext deploy` sets up the remote correctly when the pasted URL of the repository ends with a slash.  If an earlier attempt left an incorrect remote, run `git remote remove origin` and deploy again.
+- Generating datafiles, program traces, YouTube thumbnails, and previews of interactives no longer fails when other generated files, such as QR codes, are missing.
+- A server for WeBWorK, STACK, or Asymptote that does not respond no longer leaves a build waiting forever.
+- A division holding only worksheets and handouts can also have an `author`, `objectives`, or `outcomes`.
+- HTML: the title of a page, as shown in a browser tab, no longer contains stray markup or loses punctuation that follows mathematics.
+- HTML: the Enter and Escape keys no longer cause a JavaScript error.
+- HTML printouts: a knowl inside a knowl is open on a printout, and opened knowls have no background panel.
+- LaTeX/PDF: a `figure` with a `stack` of subfigures compiles in a document that has no `sidebyside`.
+- Journal LaTeX (experimental conversion): footnotes have their numbers in styles that set them as ordinals.
+- PDF via XSL-FO: many missing pieces now appear, including the heading and bookmark of a `part`, the author of a division, the keywords and support of an article, the items of the front `colophon`, STACK plots, and three-dimensional `sageplot` images.
+- Braille: the code of a `program`, the terms of a `glossary`, and the titles of list items are no longer missing.
+- PDF via XSL-FO and braille: every line of a `console` input has its prompt or continuation prompt.
 
 
 
