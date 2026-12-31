@@ -9,6 +9,10 @@ Instructions: Add a subsection under `[Unreleased]` for additions, fixes, change
 
 ## [Unreleased]
 
+## [2.61.0] - 2026-12-31
+
+Includes updates to core through commit: [accfd21](https://github.com/PreTeXtBook/pretext/commit/accfd212eb544b0e72c71da57c10b110f86f68ef)
+
 ### Added
 
 - `pretext build --latest-runestone` builds HTML and slideshows with the latest release of Runestone Services, downloaded if necessary.  In Python, use `Target.build(latest_runestone=True)`.
