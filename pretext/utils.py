@@ -1435,33 +1435,41 @@ def is_unmodified(
 
 
 def rs_methods(
-    url: str = "", out_path: str = "", format: str = "xml"
+    url: str = "",
+    out_path: str = "",
+    format: str = "xml",
+    use_latest: bool = False,
 ) -> t.Optional[str]:
     """
-    Attempts to run core methods to get rs services files, and provides backup if no internet connection.
+    Supplies core with Runestone Services, in place of core's own downloads.  Core calls this twice in an HTML build: with `format="xml"` for the small file that describes a release of the services, returned as a string, and then with `format="tgz"` for the archive of the release which that file names, copied to `out_path`.
+
+    The release is the one bundled with the CLI, so that a new release of Runestone Services cannot change or break the builds of an existing CLI.  With `use_latest`, it is the latest release instead, or the bundled one if Runestone cannot be reached to find it.
     """
     cache_dir = resources.resource_base_path() / "rs_cache"
     if not cache_dir.exists():
         cache_dir.mkdir()
-    # Two cases: format is tgz or xml.  If tgz, then we are trying to download the full tgz file.  If xml, then we are trying to download the xml file.
     if format == "xml":
         assert url != "", "URL must be provided to download xml file."
         assert out_path == "", "Output path must not be provided to download xml file."
-        try:
-            log.info(f"Downloading rs services file from {url}.")
-            services_xml = core.query_runestone_services(url)
-            # Write file to cache directory.
-            with open(cache_dir / "rs_services.xml", "w") as f:
-                f.write(services_xml)
-        except Exception as e:
+        # Pages that load their static files from the PreTeXt CDN need the file
+        # that describes what is there, which is already specific to a version
+        # of the CLI.
+        from_ptx_cdn = "html-static" in url
+        if from_ptx_cdn and use_latest:
             log.warning(
-                f"Could not download rs services file from {url}.  Using cached version instead."
+                "This build uses static files from the PreTeXt CDN, so the request for the latest Runestone Services is ignored."
             )
-            log.debug(e)
-            with open(cache_dir / "rs_services.xml", "r") as f:
-                services_xml = f.read()
-        finally:
-            return services_xml
+        if from_ptx_cdn or use_latest:
+            try:
+                log.info(f"Downloading Runestone Services file from {url}.")
+                return core.query_runestone_services(url)
+            except Exception as e:
+                log.warning(
+                    f"Could not download Runestone Services file from {url}.  Using the version bundled with the CLI instead."
+                )
+                log.debug(e)
+        log.debug("Using the Runestone Services file bundled with the CLI.")
+        return (cache_dir / "runestone_services.xml").read_text(encoding="utf-8")
 
     elif format == "tgz":
         assert url != "", "URL must be provided to download tgz file."

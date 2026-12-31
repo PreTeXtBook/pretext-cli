@@ -20,6 +20,10 @@ VERSION = get_version("pretext", Path(__file__).parent.parent)
 
 CORE_COMMIT = "ae3261ddf84be77707e103c88b207e9c308867b1"
 
+# The release of Runestone Services bundled with the CLI, which HTML builds use
+# unless the latest release is requested.
+RUNESTONE_VERSION = "8.4.8"
+
 
 def activate() -> None:
     """

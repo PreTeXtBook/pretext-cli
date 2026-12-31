@@ -13,11 +13,13 @@ import zipfile
 import os
 import sys
 import typing as t
+from functools import partial
 import pytest
 from pathlib import Path
 from unittest import mock
 from lxml import etree as ET  # noqa: N812
-from pretext import utils
+from pretext import RUNESTONE_VERSION, resources, utils
+from pretext.core import pretext as core_pretext
 
 
 def test_working_directory(tmp_path: Path) -> None:
@@ -651,3 +653,91 @@ def test_bundle_divisions(tmp_path: Path) -> None:
             "week1/_static/x.js",
             "week1/index.html",
         ]
+
+
+SERVICES_XML = """<?xml version="1.0" encoding="UTF-8" ?>
+<all>
+  <js type="list"><item type="str">a.js</item></js>
+  <css type="list"><item type="str">a.css</item></css>
+  <cdn-url type="str">https://runestone.academy/cdn/runestone/</cdn-url>
+  <version type="str">{}</version>
+</all>"""
+
+
+@pytest.fixture
+def query_services(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> mock.Mock:
+    """Replaces the request for a Runestone Services file, which reports
+    version "online", and sets up the resources of a new installation, where
+    the bundled version is "bundled"."""
+    cache_dir = tmp_path / "rs_cache"
+    cache_dir.mkdir()
+    (cache_dir / "runestone_services.xml").write_text(SERVICES_XML.format("bundled"))
+    monkeypatch.setattr(resources, "resource_base_path", lambda: tmp_path)
+    query = mock.Mock(return_value=SERVICES_XML.format("online"))
+    monkeypatch.setattr(utils.core, "query_runestone_services", query)
+    # Pelican's filter drops messages that an earlier test already logged.
+    monkeypatch.setattr(utils.log, "filters", [])
+    return query
+
+
+def test_runestone_services_bundled(query_services: mock.Mock) -> None:
+    """Core gets the bundled Runestone Services, with no request made."""
+    stringparams: t.Dict[str, str] = {}
+    core_pretext._runestone_services(stringparams, utils.rs_methods)
+    assert stringparams["rs-version"] == "bundled"
+    query_services.assert_not_called()
+
+
+def test_runestone_services_latest(
+    query_services: mock.Mock, caplog: pytest.LogCaptureFixture
+) -> None:
+    """The latest Runestone Services are used on request, and the bundled
+    ones, with a warning, when the request fails."""
+    latest = partial(utils.rs_methods, use_latest=True)
+    stringparams: t.Dict[str, str] = {}
+    core_pretext._runestone_services(stringparams, latest)
+    assert stringparams["rs-version"] == "online"
+    assert "/latest/" in query_services.call_args.args[0]
+    assert "bundled" not in caplog.text
+
+    query_services.side_effect = Exception("no network")
+    core_pretext._runestone_services(stringparams, latest)
+    assert stringparams["rs-version"] == "bundled"
+    assert "Using the version bundled with the CLI instead" in caplog.text
+
+
+def test_runestone_services_ptx_cdn(
+    query_services: mock.Mock, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A build that uses the PreTeXt CDN reads the file there, for its own
+    version of the CLI, whether or not the latest services are requested."""
+    for use_latest in (False, True):
+        stringparams = {"cli.version": "2.60"}
+        core_pretext._cdn_runestone_services(
+            stringparams, partial(utils.rs_methods, use_latest=use_latest)
+        )
+        assert stringparams["rs-version"] == "online"
+        assert "html-static@2.60" in query_services.call_args.args[0]
+        assert ("request for the latest" in caplog.text) == use_latest
+
+
+def test_runestone_services_archive(query_services: mock.Mock, tmp_path: Path) -> None:
+    """The archive comes from the cache when it is there."""
+    (tmp_path / "rs_cache" / "dist-bundled.tgz").write_bytes(b"archive")
+    out_path = tmp_path / "build" / "_static" / "dist-bundled.tgz"
+    utils.rs_methods(
+        url="https://runestone.academy/cdn/runestone/dist-bundled.tgz",
+        out_path=out_path.as_posix(),
+        format="tgz",
+    )
+    assert out_path.read_bytes() == b"archive"
+
+
+def test_runestone_services_pin() -> None:
+    """The package bundles the release named by RUNESTONE_VERSION.  If this
+    fails after the version changes, run `scripts/fetch_core.py`."""
+    bundle = Path(resources.__file__).parent / "rs_cache.zip"
+    with zipfile.ZipFile(bundle) as zf:
+        assert f"dist-{RUNESTONE_VERSION}.tgz" in zf.namelist()
+        services = ET.fromstring(zf.read("runestone_services.xml"))
+    assert services.findtext("version") == RUNESTONE_VERSION

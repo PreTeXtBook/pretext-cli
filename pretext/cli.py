@@ -26,6 +26,7 @@ from . import (
     validation,
     VERSION,
     CORE_COMMIT,
+    RUNESTONE_VERSION,
 )
 
 from .project import Project
@@ -310,8 +311,7 @@ def support() -> None:
     log.info(f"PreTeXt-CLI version: {VERSION}")
     log.info(f"    PyPI link: https://pypi.org/project/pretextbook/{VERSION}/")
     log.info(f"PreTeXt core resources commit: {CORE_COMMIT}")
-    # Temporarily removing; this is handled by core differently now.
-    # log.info(f"Runestone Services version: {core.get_runestone_services_version()}")
+    log.info(f"Bundled Runestone Services version: {RUNESTONE_VERSION}")
     log.info(f"OS: {platform.platform()}")
     log.info(
         f"Python version: {platform.python_version()}, running from {sys.executable}"
@@ -560,6 +560,11 @@ def init(refresh: bool, files: List[str], system: bool) -> None:
     type=click.Path(),
     help="Override the source file from the manifest by providing a path to the input.",
 )
+@click.option(
+    "--latest-runestone",
+    is_flag=True,
+    help="For HTML, download and use the latest release of Runestone Services, instead of the release bundled with this version of the CLI.",
+)
 @click.pass_context
 @nice_errors
 def build(
@@ -574,6 +579,7 @@ def build(
     no_knowls: bool,
     deploys: bool,
     source_file: Optional[str],
+    latest_runestone: bool,
 ) -> None:
     """
     Build [TARGET], which can be the name of a target specified by project.ptx or the name of a pretext file.
@@ -694,6 +700,7 @@ def build(
                 no_knowls=no_knowls,
                 latex=latex,
                 clean_tmp_dirs=not save_tmp_dirs,
+                latest_runestone=latest_runestone,
             )
             if t.format == "html" and t.compression is None:
                 log.info(

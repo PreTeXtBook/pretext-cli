@@ -1378,6 +1378,32 @@ def test_division_alone_is_still_a_set(division_project: Path) -> None:
             assert bundle.namelist() == ["exam1.tex"]
 
 
+@pytest.mark.parametrize("latest", [False, True])
+def test_latest_runestone_reaches_core(
+    division_project: Path, monkeypatch: pytest.MonkeyPatch, latest: bool
+) -> None:
+    """`latest_runestone` reaches core for a whole document, and for divisions
+    built as directories or as packages."""
+    requests_latest = []
+
+    def html(**kwargs: Any) -> None:
+        requests_latest.append(kwargs["ext_rs_methods"].keywords["use_latest"])
+
+    monkeypatch.setattr(pr.core, "html", html)
+    monkeypatch.setattr(utils, "package_division_html", lambda *a, **k: None)
+    with utils.working_directory(division_project):
+        project = pr.Project.parse()
+        for target in (
+            project.new_target("whole", "html"),
+            project.new_target("pages", "html", divisions="exam1"),
+            project.new_target(
+                "packages", "html", divisions="exam1", compression="scorm"
+            ),
+        ):
+            target.build(generate=False, latest_runestone=latest)
+    assert requests_latest == [latest] * 3
+
+
 def test_division_outward_xref(division_project: Path) -> None:
     """A cross-reference to something outside the division keeps its text
     and number, written out literally, and makes no link or lookup that
