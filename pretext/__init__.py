@@ -18,7 +18,7 @@ from single_version import get_version
 
 VERSION = get_version("pretext", Path(__file__).parent.parent)
 
-CORE_COMMIT = "bd1cbe6ec890aee6bb30f45216093bc39533caab"
+CORE_COMMIT = "accfd212eb544b0e72c71da57c10b110f86f68ef"
 
 # The release of Runestone Services bundled with the CLI, which HTML and
 # slideshow builds use unless the latest release is requested.

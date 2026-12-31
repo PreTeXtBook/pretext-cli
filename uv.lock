@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.10, <4.0"
 resolution-markers = [
     "python_full_version >= '3.15'",
@@ -1735,7 +1735,7 @@ wheels = [
 
 [[package]]
 name = "prefig"
-version = "0.8.1"
+version = "0.8.2"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "click" },
@@ -1753,9 +1753,9 @@ dependencies = [
     { name = "shapely", version = "2.1.2", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
     { name = "shapely", version = "2.2.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/ab/0e/e4c8a02f5d8780fbd271616413f6261ecddd0885121f540b395f24a13924/prefig-0.8.1.tar.gz", hash = "sha256:dd8b2edae486c6688a969e6bbd6f6fd2779436c3ca8ff50bba9b9b5ef2e1fcc7", size = 163754, upload-time = "2026-12-22T21:59:09.714Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/20/9b/08a404663cbf7d7044901cd3d3e3a4c6c452709c27ef8880ac09c5e42749/prefig-0.8.2.tar.gz", hash = "sha256:91ca0bb5b38c0b84884b722d9ec8471d122b8ca2598563812ba601a929a49098", size = 165699, upload-time = "2026-12-29T18:01:48.137Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/1a/40/2e4ecd168b8c81c29150d76bb35169b02874946875fa6105c372b2ae0a37/prefig-0.8.1-py3-none-any.whl", hash = "sha256:e3a8244d586b4cc2269a23a15d7c75520d83b0b35b59866602200dea5f0e4f5b", size = 191042, upload-time = "2026-12-22T21:59:08.424Z" },
+    { url = "https://files.pythonhosted.org/packages/5d/0c/dab48ec5c9a37e78b6757d01452bde5997e868f29b973d09e97548fb12e2/prefig-0.8.2-py3-none-any.whl", hash = "sha256:486e533d56ecaa20fc7a45f3de5707b687d8c7a085ff2d9c17beab0424227ca1", size = 193183, upload-time = "2026-12-29T18:01:46.65Z" },
 ]
 
 [package.optional-dependencies]
@@ -1836,8 +1836,8 @@ requires-dist = [
     { name = "pelican", extras = ["markdown"], marker = "extra == 'all'", specifier = ">=4.10,<5" },
     { name = "pelican", extras = ["markdown"], marker = "extra == 'homepage'", specifier = ">=4.10,<5" },
     { name = "playwright", specifier = ">=1,<2" },
-    { name = "prefig", extras = ["text"], marker = "extra == 'all'", specifier = ">=0.8.1,<0.9" },
-    { name = "prefig", extras = ["text"], marker = "extra == 'prefigure'", specifier = ">=0.8.1,<0.9" },
+    { name = "prefig", extras = ["text"], marker = "extra == 'all'", specifier = ">=0.8.2,<0.9" },
+    { name = "prefig", extras = ["text"], marker = "extra == 'prefigure'", specifier = ">=0.8.2,<0.9" },
     { name = "psutil", specifier = ">=7,<8" },
     { name = "pydantic-xml", specifier = "==2.14.3" },
     { name = "pymupdf", specifier = ">=1.24,<2" },
