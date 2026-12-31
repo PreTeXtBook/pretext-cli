@@ -1441,7 +1441,7 @@ def rs_methods(
     use_latest: bool = False,
 ) -> t.Optional[str]:
     """
-    Supplies core with Runestone Services, in place of core's own downloads.  Core calls this twice in an HTML build: with `format="xml"` for the small file that describes a release of the services, returned as a string, and then with `format="tgz"` for the archive of the release which that file names, copied to `out_path`.
+    Supplies core with Runestone Services, in place of core's own downloads.  Core calls this twice in an HTML build, or in a slideshow build with local resources: with `format="xml"` for the small file that describes a release of the services, returned as a string, and then with `format="tgz"` for the archive of the release which that file names, copied to `out_path`.
 
     The release is the one bundled with the CLI, so that a new release of Runestone Services cannot change or break the builds of an existing CLI.  With `use_latest`, it is the latest release instead, or the bundled one if Runestone cannot be reached to find it.
     """

@@ -563,7 +563,7 @@ def init(refresh: bool, files: List[str], system: bool) -> None:
 @click.option(
     "--latest-runestone",
     is_flag=True,
-    help="For HTML, download and use the latest release of Runestone Services, instead of the release bundled with this version of the CLI.",
+    help="For HTML and reveal.js slideshows, download and use the latest release of Runestone Services, instead of the release bundled with this version of the CLI.",
 )
 @click.pass_context
 @nice_errors

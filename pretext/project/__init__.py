@@ -1142,7 +1142,7 @@ class Target(pxml.BaseXmlModel, tag="target", search_mode=SearchMode.UNORDERED):
            - no_knowls: boolean.  When True, uses hyperlinks in place of knowls.
            - latex: boolean.  When True, a PDF build also outputs its LaTeX source.
            - clean_tmp_dirs: boolean.  When False, keeps core's temporary directories.
-           - latest_runestone: boolean.  When True, an HTML build downloads the latest release of Runestone Services, in place of using the release bundled with the CLI (default).
+           - latest_runestone: boolean.  When True, an HTML or slideshow build downloads the latest release of Runestone Services, in place of using the release bundled with the CLI (default).
         """
         # Divisions are built one at a time, by targets made for the purpose.
         if self.divisions is not None:
@@ -1367,6 +1367,9 @@ class Target(pxml.BaseXmlModel, tag="target", search_mode=SearchMode.UNORDERED):
                     extra_xsl=custom_xsl,
                     out_file=out_file,
                     dest_dir=self.output_dir_abspath().as_posix(),
+                    ext_rs_methods=partial(
+                        utils.rs_methods, use_latest=latest_runestone
+                    ),
                 )
             elif self.format == Format.BEAMER:
                 if self.latex_source:
