@@ -32,10 +32,10 @@ target.build()
 
 ## Runestone Services
 
-HTML builds use the release of Runestone Services that is bundled with the CLI
-(`pretext.RUNESTONE_VERSION`), so a new release does not affect them. To download
-and use the latest release instead, as when building books for a Runestone
-server:
+HTML and reveal.js slideshow builds use the release of Runestone Services that
+is bundled with the CLI (`pretext.RUNESTONE_VERSION`), so a new release does not
+affect them. To download and use the latest release instead, as when building
+books for a Runestone server:
 
 ```python
 project.get_target("runestone").build(latest_runestone=True)

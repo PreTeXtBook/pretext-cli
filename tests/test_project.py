@@ -1382,14 +1382,15 @@ def test_division_alone_is_still_a_set(division_project: Path) -> None:
 def test_latest_runestone_reaches_core(
     division_project: Path, monkeypatch: pytest.MonkeyPatch, latest: bool
 ) -> None:
-    """`latest_runestone` reaches core for a whole document, and for divisions
-    built as directories or as packages."""
+    """`latest_runestone` reaches core for a whole document, for divisions
+    built as directories or as packages, and for a slideshow."""
     requests_latest = []
 
-    def html(**kwargs: Any) -> None:
+    def record(**kwargs: Any) -> None:
         requests_latest.append(kwargs["ext_rs_methods"].keywords["use_latest"])
 
-    monkeypatch.setattr(pr.core, "html", html)
+    monkeypatch.setattr(pr.core, "html", record)
+    monkeypatch.setattr(pr.core, "revealjs", record)
     monkeypatch.setattr(utils, "package_division_html", lambda *a, **k: None)
     with utils.working_directory(division_project):
         project = pr.Project.parse()
@@ -1399,9 +1400,10 @@ def test_latest_runestone_reaches_core(
             project.new_target(
                 "packages", "html", divisions="exam1", compression="scorm"
             ),
+            project.new_target("slides", "revealjs"),
         ):
             target.build(generate=False, latest_runestone=latest)
-    assert requests_latest == [latest] * 3
+    assert requests_latest == [latest] * 4
 
 
 def test_division_outward_xref(division_project: Path) -> None:
